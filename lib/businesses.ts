@@ -1,0 +1,138 @@
+/**
+ * What the index lists: one card for each business with at least an hour of
+ * accepted footage, as of 4 December 2026, with its accepted hours and
+ * delivered episodes. Names, addresses and some countries are left off on
+ * purpose. Retake the figures rather than raising one by hand.
+ *
+ * Cards marked `onRequest` are places and trades a buyer can ask to have
+ * recorded. They name no business, carry no figures and stay out of the
+ * totals.
+ */
+
+import type { SceneKey } from "./pixel-scenes";
+
+const REQUEST_FORM = "https://trybutter.ai/data-request";
+
+export const SCENE_TYPES = [
+  { id: "telecom", name: "Telecom and networks", art: "scan", siteType: "" },
+  { id: "garment", name: "Apparel manufacturing", art: "fold", siteType: "Factory" },
+  { id: "construction", name: "Construction", art: "dig", siteType: "Construction" },
+  { id: "carpentry", name: "Woodwork", art: "turn", siteType: "" },
+  { id: "metalwork", name: "Metalwork", art: "turn", siteType: "" },
+  { id: "auto", name: "Auto and moto", art: "turn", siteType: "Auto shop" },
+  { id: "electrical", name: "Electrical", art: "scan", siteType: "" },
+  { id: "water", name: "Water production", art: "handoff", siteType: "" },
+  { id: "food", name: "Food", art: "chop", siteType: "Restaurant or kitchen" },
+  { id: "retail", name: "Retail", art: "grip", siteType: "Retail" },
+  { id: "cleaning", name: "Cleaning", art: "sweep", siteType: "" },
+  { id: "warehouse", name: "Logistics", art: "grip", siteType: "Warehouse" },
+  { id: "school", name: "Vocational school", art: "handoff", siteType: "" },
+] as const satisfies readonly { id: string; name: string; art: SceneKey; siteType: string }[];
+
+export type SceneId = (typeof SCENE_TYPES)[number]["id"];
+
+export const sceneType = (id: SceneId) => SCENE_TYPES.find((s) => s.id === id)!;
+
+/* Every delivered recording so far came off the same head camera, which
+   films with two lenses and records sound. A business with another rig
+   gets its own value. */
+const HEAD_CAMERA = { view: "Egocentric", lens: ["Binocular", "Head"], audio: true };
+
+export type Business = {
+  id: string;
+  /** Left off where it isn't to be shown. Whatever is here reaches the browser. */
+  country?: string;
+  validHours: number;
+  episodes: number;
+  /** The first is what the card is named for. */
+  scenes: SceneId[];
+  tasks: string[];
+  rig: typeof HEAD_CAMERA;
+  onRequest?: boolean;
+};
+
+function business(n: number, validHours: number, episodes: number, scenes: SceneId[], tasks: string[]): Business {
+  const id = `B${String(n).padStart(2, "0")}`;
+  return { id, validHours, episodes, scenes, tasks, rig: HEAD_CAMERA };
+}
+
+const RECORDED: Business[] = [
+  business(1, 88.3, 216, ["garment"], ["Sewing", "Heat pressing", "Packaging", "Ironing", "Bundling", "Bartacking", "Trimming"]),
+  business(2, 52.6, 135, ["telecom", "warehouse"], ["Fibre splicing", "Drop cable preparation", "Fibre cutting", "Van loading"]),
+  business(3, 31.9, 81, ["telecom"], ["Router unit installation", "Fibre splicing"]),
+  business(4, 28.3, 74, ["water", "food", "auto"], ["Water production", "Meal preparation", "Vehicle painting"]),
+  business(5, 26.4, 76, ["water"], ["Water production"]),
+  business(6, 19.4, 49, ["telecom"], ["Splice closures", "Fibre splicing"]),
+  business(7, 19.3, 49, ["carpentry"], ["Carpentry", "Sofa making", "Wood planing"]),
+  business(8, 17.1, 70, ["carpentry", "construction", "cleaning"], ["Carpentry", "Masonry", "Painting", "Floor cleaning", "Window cleaning", "Gardening", "Soil mixing"]),
+  business(9, 14.7, 77, ["retail"], ["Shop routine"]),
+  business(10, 13.2, 19, ["food"], ["Food preparation", "Rice cooking"]),
+  business(11, 11.4, 32, ["telecom"], ["Drop cable splicing"]),
+  business(12, 11.3, 55, ["telecom"], ["Router installation", "Network unit installation", "Device retrieval"]),
+  business(13, 11.0, 42, ["water"], ["Water production"]),
+  business(14, 10.0, 20, ["telecom", "cleaning"], ["Fibre splicing", "Office cleaning"]),
+  business(15, 9.4, 22, ["construction"], ["Formwork", "Steel fixing"]),
+  business(16, 9.2, 19, ["metalwork"], ["Welding", "Metal fabrication"]),
+  business(17, 7.3, 18, ["metalwork", "construction"], ["Railing fabrication", "Electrical wiring"]),
+  business(18, 7.0, 15, ["auto"], ["Engine repair", "Car sanding and painting"]),
+  business(19, 5.8, 22, ["auto"], ["Motorbike repair", "Vehicle repair"]),
+  business(20, 5.2, 12, ["food"], ["Meat preparation"]),
+  business(21, 4.7, 11, ["telecom"], ["Drop cable installation"]),
+  business(22, 4.3, 12, ["construction"], ["Interior fitting"]),
+  business(23, 3.7, 18, ["food", "cleaning", "telecom"], ["Cooking", "Cleaning", "Cable delivery", "Motorbike repair", "Hair braiding", "Laundry"]),
+  business(24, 3.5, 10, ["auto"], ["Engine repair", "Motorcycle mechanics"]),
+  business(25, 3.4, 19, ["telecom"], ["Fibre cable pulling"]),
+  business(26, 3.1, 35, ["retail"], ["Shop attendance"]),
+  business(27, 2.5, 6, ["garment"], ["Tailoring"]),
+  business(28, 2.3, 6, ["auto"], ["Car washing"]),
+  business(29, 1.5, 7, ["construction"], ["Painting"]),
+];
+
+function request(id: string, scene: SceneId, tasks: string[], country?: string): Business {
+  return { id, country, validHours: 0, episodes: 0, scenes: [scene], tasks, rig: HEAD_CAMERA, onRequest: true };
+}
+
+const ON_REQUEST: Business[] = [
+  request("R04", "school", [
+    "Elder care",
+    "Barbering",
+    "Electrical work",
+    "Plumbing",
+    "Welding",
+    "Carpentry",
+    "Tailoring",
+    "Cooking",
+    "Hairdressing",
+    "Auto mechanics",
+  ]),
+  request("R01", "construction", ["Masonry", "Formwork", "Painting"], "Brazil"),
+  request("R02", "auto", ["Engine repair", "Motorbike repair"], "Nigeria"),
+  request("R03", "electrical", ["Wiring installation", "Panel repair"], "Nigeria"),
+];
+
+/* The new places sit in the second row, where they are seen. */
+export const BUSINESSES: Business[] = [...RECORDED.slice(0, 3), ...ON_REQUEST, ...RECORDED.slice(3)];
+
+const sum = (of: (b: Business) => number) => Math.floor(RECORDED.reduce((n, b) => n + of(b), 0));
+
+/* What the cameras can record, not what has been uploaded: 64 cameras at
+   2.5 hours a day over 20 days is 3,200 hours. */
+const MONTHLY_CAPACITY = "3,000+";
+
+export const TOTALS = [
+  { value: MONTHLY_CAPACITY, label: "Hours a month capacity" },
+  { value: String(RECORDED.length), label: "Businesses recording" },
+  { value: String(new Set(RECORDED.flatMap((x) => x.tasks)).size), label: "Tasks" },
+  { value: sum((x) => x.episodes).toLocaleString("en-US"), label: "Episodes recorded" },
+];
+
+/** The request form on trybutter.ai, with what this card knows filled in. */
+export function askAboutHref(b: Business): string {
+  const scenes = b.scenes.map(sceneType);
+  const what = b.onRequest ? [scenes[0].name, b.country].filter(Boolean).join(" in ") : `business ${b.id}`;
+  const query = new URLSearchParams({ about: `About ${what} (${b.tasks.join(", ")}).` });
+  for (const s of scenes) if (s.siteType) query.append("site", s.siteType);
+  const other = scenes.flatMap((s) => (s.siteType ? [] : [s.name])).join(", ");
+  if (other) query.set("other", other);
+  return `${REQUEST_FORM}?${query}`;
+}

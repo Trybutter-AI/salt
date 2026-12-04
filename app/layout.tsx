@@ -12,14 +12,15 @@ const inter = Inter({
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://marketplace.trybutter.ai";
 
+const DESCRIPTION = "Small and medium businesses that record real work on commission.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Butter Marketplace — Robotics training data, direct from the source",
+    default: "Butter Marketplace",
     template: "%s | Butter Marketplace",
   },
-  description:
-    "Human demonstration data for robot learning, licensed direct from the professional cleaners, warehouse crews, and trade experts who recorded it. No aggregator markup.",
+  description: DESCRIPTION,
   alternates: {
     canonical: "/",
   },
@@ -27,15 +28,13 @@ export const metadata: Metadata = {
     type: "website",
     url: "/",
     siteName: "Butter Marketplace",
-    title: "Butter Marketplace — Robotics training data, direct from the source",
-    description:
-      "Human demonstration data for robot learning, licensed direct from the people who recorded it.",
+    title: "Butter Marketplace",
+    description: DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
     title: "Butter Marketplace",
-    description:
-      "Human demonstration data for robot learning, licensed direct from the people who recorded it.",
+    description: DESCRIPTION,
   },
   robots: {
     index: true,
@@ -48,8 +47,7 @@ const ORG_JSON_LD = {
   "@type": "Organization",
   name: "Butter Marketplace",
   url: SITE_URL,
-  description:
-    "Butter Marketplace connects AI labs to human demonstration data recorded by professional tradespeople, licensed direct with no aggregator markup.",
+  description: DESCRIPTION,
   brand: {
     "@type": "Brand",
     name: "Butter",

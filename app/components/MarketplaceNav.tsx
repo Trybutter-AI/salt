@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { verifyProviderSession } from "../../lib/provider-auth";
 import { verifyBuyerSession } from "../../lib/buyer-auth";
 import { logOutBuyer } from "../actions/buyer-auth";
 import { appUrl, loginUrl } from "../../lib/urls";
-import { CapabilityNav, SignalFilterBar } from "./MarketplaceFilters";
+import { SceneFilterBar } from "./MarketplaceFilters";
 import MarketplaceMenu from "./MarketplaceMenu";
 
 export default async function MarketplaceNav() {
@@ -62,14 +61,11 @@ export default async function MarketplaceNav() {
         <Link href="/" className="navLogo" aria-label="Butter — marketplace">
           Butter
         </Link>
-        {/* useSearchParams needs a Suspense boundary so the rest of the
-            header can still be prerendered. */}
-        <Suspense fallback={<div className="marketNavCapabilities" />}>
-          <CapabilityNav />
-        </Suspense>
+        {/* Holds the account actions to the right. */}
+        <div className="marketNavCapabilities" />
         <div className="marketNavActions">{accountActions}</div>
       </nav>
-      <SignalFilterBar />
+      <SceneFilterBar />
     </header>
   );
 }

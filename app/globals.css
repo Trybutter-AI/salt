@@ -9100,3 +9100,65 @@ body[data-wb-rail="collapsed"] .workbench {
     padding-right: 1.25rem;
   }
 }
+
+/* ── BUSINESS CARDS ──
+   The index: recording businesses on the dataset card. */
+.marketTop {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 2.5rem 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.5rem 3rem;
+}
+.marketTopHeadline {
+  font-size: clamp(1.8rem, 4vw, 2.75rem);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+.marketTotals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+}
+.marketTotals div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.2rem;
+}
+.marketTotals dd {
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.marketTotals dt {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+.datasetCardTitle.datasetCardTitleShort {
+  min-height: 0;
+}
+.datasetCardChips.datasetCardChipsWrap {
+  flex-wrap: wrap;
+}
+.datasetCardHidden {
+  filter: blur(5px);
+  user-select: none;
+}
+.datasetCardFooter.datasetCardFooterEnd {
+  justify-content: flex-end;
+  margin-top: auto;
+  border-top: 0;
+}
+@media (max-width: 780px) {
+  .marketTop {
+    padding: 1.25rem 1.1rem 0;
+  }
+}
