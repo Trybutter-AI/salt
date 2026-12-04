@@ -11,7 +11,7 @@
 
 import type { SceneKey } from "./pixel-scenes";
 
-const REQUEST_FORM = "https://trybutter.ai/data-request";
+const REQUEST_FORM = "/data-request";
 
 export const SCENE_TYPES = [
   { id: "telecom", name: "Telecom and networks", art: "scan", siteType: "" },
@@ -126,7 +126,7 @@ export const TOTALS = [
   { value: sum((x) => x.episodes).toLocaleString("en-US"), label: "Episodes recorded" },
 ];
 
-/** The request form on trybutter.ai, with what this card knows filled in. */
+/** The request form, with what this card knows filled in. */
 export function askAboutHref(b: Business): string {
   const scenes = b.scenes.map(sceneType);
   const what = b.onRequest ? [scenes[0].name, b.country].filter(Boolean).join(" in ") : `business ${b.id}`;

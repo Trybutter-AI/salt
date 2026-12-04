@@ -1,5 +1,16 @@
 # butter-marketplace
 
+## Data request form
+
+`/data-request` is the form on trybutter.ai/data-request, and "Ask about this"
+on a card opens it filled in. The browser posts it to the seller app's
+`POST /api/data-requests` on `NEXT_PUBLIC_APP_URL`, so requests from both sites
+are checked, limited, stored and emailed in one place. Nothing here writes them.
+The seller app accepts that post only from its `NEXT_PUBLIC_MARKETPLACE_URL`.
+
+`lib/data-request-fields.ts` is a copy of the seller app's file of the same
+name. Change the two together.
+
 ## Buyer portal
 
 A signed-in buyer gets `/portal`: every assignment collecting for them, the

@@ -16,6 +16,9 @@ export default async function MarketplaceNav() {
      Only one of the two is ever displayed. */
   const accountActions = (
     <>
+      <Link href="/data-request" className="marketNavSellLink">
+        Request data
+      </Link>
       {/* Seller-side entry point: a text link, not a button, so it reads as
           a cross-audience aside rather than competing with the buyer CTAs. */}
       <a
