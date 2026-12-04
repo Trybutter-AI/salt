@@ -3,161 +3,81 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { CAPABILITIES, SIGNAL_PRIMITIVES } from "../../lib/taxonomy";
+import { SCENE_TYPES } from "../../lib/businesses";
+
+/** Clicking the chosen scene type clears it. */
+const sceneHref = (id: string, active: string | null) => (id === active ? "/" : `/?scene=${id}`);
 
 /**
- * Builds a marketplace href with one param toggled — clicking the active
- * filter clears it, and every other active filter is preserved.
- */
-function toggleHref(
-  params: URLSearchParams,
-  key: string,
-  value: string
-): string {
-  const next = new URLSearchParams(params.toString());
-  if (next.get(key) === value) {
-    next.delete(key);
-  } else {
-    next.set(key, value);
-  }
-  const qs = next.toString();
-  return qs ? `/?${qs}` : "/";
-}
-
-/** The same href, with one param removed and every other one kept. */
-function clearedHref(params: URLSearchParams, key: string): string {
-  const next = new URLSearchParams(params.toString());
-  next.delete(key);
-  const qs = next.toString();
-  return qs ? `/?${qs}` : "/";
-}
-
-export function CapabilityNav() {
-  const params = useSearchParams();
-  const active = params.get("category");
-
-  return (
-    <div className="marketNavCapabilities">
-      {CAPABILITIES.map((c) => (
-        <Link
-          key={c.slug}
-          href={toggleHref(params, "category", c.slug)}
-          className={`marketNavLink${active === c.slug ? " marketNavLinkActive" : ""}`}
-          aria-current={active === c.slug ? "page" : undefined}
-          title={c.blurb}
-        >
-          {c.label}
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-/**
- * The same two axes, stacked for the mobile drawer. They render as a list
- * and a chip block rather than two scrolling rows, which is the whole
- * point of moving them behind the burger.
+ * The scene types, stacked for the mobile drawer.
  *
- * `onNavigate` closes the drawer. A capture-domain or signal link only
- * changes the query string, so the pathname effect that closes the drawer
- * on navigation never fires for these.
+ * `onNavigate` closes the drawer. A scene link only changes the query string,
+ * so the pathname effect that closes the drawer on navigation never fires.
  */
 export function DrawerBrowse({ onNavigate }: { onNavigate: () => void }) {
-  const params = useSearchParams();
-  const active = params.get("category");
+  const active = useSearchParams().get("scene");
 
   return (
-    <nav className="marketDrawerSection" aria-label="Browse by capture domain">
-      <div className="marketDrawerLabel">Browse</div>
+    <nav className="marketDrawerSection" aria-label="Browse by scene type">
+      <div className="marketDrawerLabel">Scene</div>
       <Link
-        href={clearedHref(params, "category")}
+        href="/"
         className={`marketDrawerLink${active ? "" : " marketDrawerLinkActive"}`}
         aria-current={active ? undefined : "page"}
         onClick={onNavigate}
       >
         Everything
       </Link>
-      {CAPABILITIES.map((c) => (
+      {SCENE_TYPES.map((s) => (
         <Link
-          key={c.slug}
-          href={toggleHref(params, "category", c.slug)}
-          className={`marketDrawerLink${active === c.slug ? " marketDrawerLinkActive" : ""}`}
-          aria-current={active === c.slug ? "page" : undefined}
+          key={s.id}
+          href={sceneHref(s.id, active)}
+          className={`marketDrawerLink${active === s.id ? " marketDrawerLinkActive" : ""}`}
+          aria-current={active === s.id ? "page" : undefined}
           onClick={onNavigate}
         >
-          {c.label}
+          {s.name}
         </Link>
       ))}
     </nav>
   );
 }
 
-export function DrawerFilter({ onNavigate }: { onNavigate: () => void }) {
-  const params = useSearchParams();
-  const activeSignal = params.get("signal");
-
-  return (
-    <div className="marketDrawerSection">
-      <div className="marketDrawerLabel">Filter by signal</div>
-      <div className="marketDrawerChips">
-        {SIGNAL_PRIMITIVES.map((s) => {
-          const on = activeSignal === s.code;
-          return (
-            <Link
-              key={s.code}
-              href={toggleHref(params, "signal", s.code)}
-              className={`marketChip${on ? " marketChipActive" : ""}`}
-              aria-pressed={on}
-              title={s.code}
-              onClick={onNavigate}
-            >
-              {s.label}
-            </Link>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 /**
- * MK-SIG signal primitives. The filter row only means anything on the listing grid — on /signup and
- * /login it would just be chrome around the form, so it drops out entirely
- * (including the reserved-space fallback) off the marketplace index.
+ * The scene row under the header. It only means anything on the index: on
+ * /signup and /login it would just be chrome around the form, so it drops out
+ * entirely, including the reserved space.
  */
-export function SignalFilterBar() {
+export function SceneFilterBar() {
   const pathname = usePathname();
   if (pathname !== "/") return null;
 
   return (
     <Suspense fallback={<div className="marketSubNav" />}>
-      <SignalFilters />
+      <SceneFilters />
     </Suspense>
   );
 }
 
-function SignalFilters() {
-  const params = useSearchParams();
-  const activeSignal = params.get("signal");
+function SceneFilters() {
+  const active = useSearchParams().get("scene");
 
   return (
     <div className="marketSubNav">
-      <span className="marketSubNavLabel">Signal</span>
-
-      {SIGNAL_PRIMITIVES.map((s) => {
-        const on = activeSignal === s.code;
-        return (
-          <Link
-            key={s.code}
-            href={toggleHref(params, "signal", s.code)}
-            className={`marketChip${on ? " marketChipActive" : ""}`}
-            aria-pressed={on}
-            title={s.code}
-          >
-            {s.label}
-          </Link>
-        );
-      })}
+      <span className="marketSubNavLabel">Scene</span>
+      <Link href="/" className={`marketChip${active ? "" : " marketChipActive"}`}>
+        All
+      </Link>
+      {SCENE_TYPES.map((s) => (
+        <Link
+          key={s.id}
+          href={sceneHref(s.id, active)}
+          className={`marketChip${active === s.id ? " marketChipActive" : ""}`}
+          aria-pressed={active === s.id}
+        >
+          {s.name}
+        </Link>
+      ))}
     </div>
   );
 }

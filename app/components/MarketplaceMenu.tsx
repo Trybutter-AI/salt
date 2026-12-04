@@ -3,15 +3,14 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DrawerBrowse, DrawerFilter } from "./MarketplaceFilters";
+import { DrawerBrowse } from "./MarketplaceFilters";
 
 /**
  * The marketplace nav on a narrow screen.
  *
- * The header carries three things that each want a row of their own:
- * capability links, modality chips, and the account actions. Wrapped, they
- * eat the top half of a phone before a single listing shows. So below
- * 780px they all move behind this burger and into a side panel, and the
+ * The scene types and the account actions each want a row of their own.
+ * Wrapped, they eat the top half of a phone before a single card shows. So
+ * below 780px they move behind this burger and into a side panel, and the
  * header is left as a burger and the logo.
  *
  * `account` is the same server-rendered block the wide header uses. It is
@@ -92,9 +91,6 @@ export default function MarketplaceMenu({ account }: { account: React.ReactNode 
             paint either way, so there is nothing to fall back to. */}
         <Suspense fallback={null}>
           <DrawerBrowse onNavigate={close} />
-          {/* Modality only narrows the listing grid, so it is not offered
-              on /login and /signup, matching the wide filter row. */}
-          {pathname === "/" && <DrawerFilter onNavigate={close} />}
         </Suspense>
 
         <div className="marketDrawerFoot">{account}</div>
