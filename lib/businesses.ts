@@ -126,11 +126,24 @@ export const TOTALS = [
   { value: sum((x) => x.episodes).toLocaleString("en-US"), label: "Episodes recorded" },
 ];
 
+const inWords = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/**
+ * The sentence the request form opens with, written the way a buyer would
+ * write it. A recorded business keeps its listing number, which is the only
+ * thing that tells two businesses doing the same work apart.
+ */
+export function askAboutLine(b: Business): string {
+  const tasks = inWords.format(b.tasks.map((task) => task.toLowerCase()));
+  if (!b.onRequest) return `I'm interested in your footage of ${tasks} (listing ${b.id}).`;
+  const where = b.country ? ` in ${b.country}` : "";
+  return `I'd like footage of ${tasks}, recorded on request${where}.`;
+}
+
 /** The request form, with what this card knows filled in. */
 export function askAboutHref(b: Business): string {
   const scenes = b.scenes.map(sceneType);
-  const what = b.onRequest ? [scenes[0].name, b.country].filter(Boolean).join(" in ") : `business ${b.id}`;
-  const query = new URLSearchParams({ about: `About ${what} (${b.tasks.join(", ")}).` });
+  const query = new URLSearchParams({ about: askAboutLine(b) });
   for (const s of scenes) if (s.siteType) query.append("site", s.siteType);
   const other = scenes.flatMap((s) => (s.siteType ? [] : [s.name])).join(", ");
   if (other) query.set("other", other);
