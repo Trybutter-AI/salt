@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import BuyerInterestForm from "../components/BuyerInterestForm";
 
 export const metadata: Metadata = {
-  title: "Sign up as a buyer",
+  title: "Request buyer access",
   description:
     "Request buyer access to Butter — browse pricing, sample episodes, and licensing terms, and talk directly to the people who collected the data.",
   alternates: { canonical: "/signup" },
@@ -13,12 +13,9 @@ export const metadata: Metadata = {
 export default function MarketplaceSignupPage() {
   return (
     <main className="formSection formSectionWide">
-      <div className="formEyebrow">Embodied Data Marketplace</div>
-      <h1 className="formH1">Request buyer access.</h1>
+      <h1 className="formH1">Request access</h1>
       <p className="formIntro">
-        Access unlocks pricing, sample episodes, and licensing terms on every
-        listing — plus a direct line to the provider who recorded the data. Tell us
-        what your models need and we&apos;ll follow up.
+        Buyer accounts are by invitation. Tell us what your models need and we will invite your work email.
       </p>
 
       <Suspense fallback={null}>

@@ -84,7 +84,11 @@ test("applies to an empty database", async () => {
   ).map((r) => r.table_name);
 
   assert.deepEqual(tables, [
+    "buyer_cart_items",
+    "buyer_cart_requests",
+    "buyer_delivery_endpoints",
     "buyer_interest",
+    "buyer_invites",
     "buyer_sessions",
     "buyers",
     "schema_migrations",
@@ -194,13 +198,7 @@ test("leaves the app's own queries runnable", async () => {
   `;
   assert.ok(Array.isArray(listings));
 
-  const session = await sql`
-    SELECT b.id AS "buyerId", b.email, b.name, b.company_name AS "companyName", b.status
-    FROM buyer_sessions s
-    JOIN buyers b ON b.id = s.buyer_id
-    WHERE s.token_hash = ${"nonexistent"} AND s.expires_at > now()
-    LIMIT 1
-  `;
+  const session = await buyerSession("nonexistent");
   assert.equal(session.length, 0);
 
   const provider = await sql`
@@ -444,4 +442,261 @@ test("hands out an object key only for a clean file on the buyer's own assignmen
     0,
     "another buyer's footage is not theirs to read"
   );
+});
+
+/**
+ * The sample room's reads, against the seller app's two tables. Written out
+ * for the same reason as the footage queries: `lib/sample-room.ts` pulls in
+ * `server-only`. Change both together.
+ */
+async function seedRoom() {
+  await createExternalTables();
+  const dataset = (ref, title, field, position, removed = false) => sql`
+    INSERT INTO sample_room_datasets (ref, title, field, source, geography, position, removed_at)
+    VALUES (${ref}, ${title}, ${field}, 'Partner', 'India', ${position}, ${removed ? new Date() : null})
+    RETURNING id
+  `;
+  const [xray] = await dataset("BTR-001", "Chest X-rays", "Health care", 1);
+  const [audio] = await dataset("BTR-002", "Call audio", "Health care", 2);
+  const [gone] = await dataset("BTR-003", "Withdrawn", "Health care", 3, true);
+  await dataset("BTR-004", "Kitchen video", "Egocentric video", 0);
+
+  const item = (datasetId, key, { kind = "image", length = null, uploaded = true, removed = false, position = 0 } = {}) => sql`
+    INSERT INTO sample_room_items
+      (dataset_id, title, source, category, kind, object_key, filename, content_type,
+       position, length_seconds, uploaded_at, removed_at)
+    VALUES (${datasetId}, ${key}, 'Partner', 'Health care', ${kind}, ${`sample-room/${key}`}, ${key},
+            ${kind === "audio" ? "audio/wav" : "image/png"}, ${position}, ${length},
+            ${uploaded ? new Date() : null}, ${removed ? new Date() : null})
+    RETURNING id
+  `;
+  const [shown] = await item(xray.id, "b.png", { position: 2 });
+  await item(xray.id, "a.png", { position: 1 });
+  const [waiting] = await item(xray.id, "waiting.png", { uploaded: false });
+  const [removed] = await item(xray.id, "removed.png", { removed: true });
+  await item(audio.id, "one.wav", { kind: "audio", length: 90 });
+  await item(audio.id, "two.wav", { kind: "audio", length: 150 });
+  const [orphan] = await item(gone.id, "orphan.png");
+
+  return { shown: shown.id, waiting: waiting.id, removed: removed.id, orphan: orphan.id };
+}
+
+/** Mirrors `listRoomDatasets`. */
+function roomDatasets() {
+  return sql`
+    SELECT d.ref, d.title, d.field, d.on_hand AS "onHand", d.geography, d.format, d.description,
+           count(i.id) AS files, COALESCE(sum(i.length_seconds), 0) AS "lengthSeconds"
+    FROM sample_room_datasets d
+    LEFT JOIN sample_room_items i
+      ON i.dataset_id = d.id AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
+    WHERE d.removed_at IS NULL
+    GROUP BY d.id
+    ORDER BY min(d.position) OVER (PARTITION BY d.field), d.field, d.position, d.id
+  `;
+}
+
+/** Mirrors the file list in `getRoomDataset`. */
+function roomItems(ref) {
+  return sql`
+    SELECT i.id, i.title, i.description, i.kind, i.length_seconds AS "lengthSeconds"
+    FROM sample_room_items i
+    JOIN sample_room_datasets d ON d.id = i.dataset_id
+    WHERE d.ref = ${ref} AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
+    ORDER BY i.position, i.id
+  `;
+}
+
+/** Mirrors `getRoomObject`. */
+function roomObject(id) {
+  return sql`
+    SELECT i.object_key AS "objectKey", i.content_type AS "contentType"
+    FROM sample_room_items i
+    JOIN sample_room_datasets d ON d.id = i.dataset_id AND d.removed_at IS NULL
+    WHERE i.id = ${id} AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
+  `;
+}
+
+test("lists the sample room by field, counting only files that arrived", async () => {
+  await migrate();
+  await seedRoom();
+
+  const rows = await roomDatasets();
+
+  assert.ok(!("source" in rows[0]), "who a dataset comes from is not read for a buyer");
+  assert.deepEqual(
+    rows.map((r) => r.ref),
+    ["BTR-004", "BTR-001", "BTR-002"],
+    "fields in the order of their first dataset, and no withdrawn dataset"
+  );
+  const xray = rows.find((r) => r.ref === "BTR-001");
+  assert.equal(Number(xray.files), 2, "not the file still waiting, nor the removed one");
+  const audio = rows.find((r) => r.ref === "BTR-002");
+  assert.equal(Number(audio.lengthSeconds), 240);
+  assert.equal(Number(rows[0].files), 0, "a dataset with no sample is still listed");
+
+  assert.deepEqual(
+    (await roomItems("BTR-001")).map((i) => i.title),
+    ["a.png", "b.png"],
+    "in the order Butter gave"
+  );
+});
+
+test("hands out a sample's key only while it is in the room", async () => {
+  await migrate();
+  const seeded = await seedRoom();
+
+  const [ok] = await roomObject(seeded.shown);
+  assert.equal(ok.objectKey, "sample-room/b.png");
+  assert.equal(ok.contentType, "image/png");
+
+  assert.equal((await roomObject(seeded.waiting)).length, 0, "no file arrived");
+  assert.equal((await roomObject(seeded.removed)).length, 0, "taken out of the room");
+  assert.equal((await roomObject(seeded.orphan)).length, 0, "its dataset was withdrawn");
+});
+
+/**
+ * The buyer app: invitations, the cart, SOWs and licenses, delivery details.
+ * The queries mirror `lib/buyer-auth.ts`, `lib/cart.ts` and `lib/licenses.ts`.
+ */
+
+/** Mirrors `verifyBuyerSession`. */
+function buyerSession(tokenHash) {
+  return sql`
+    SELECT i.id AS "inviteId", i.email, i.name, i.buyer_id AS "buyerId", b.name AS company
+    FROM buyer_sessions s
+    JOIN buyer_invites i ON i.id = s.invite_id AND i.revoked_at IS NULL
+    LEFT JOIN buyers b ON b.id = i.buyer_id
+    WHERE s.token_hash = ${tokenHash} AND s.expires_at > now()
+    LIMIT 1
+  `;
+}
+
+async function invite(email, buyerId = null) {
+  const [row] = await sql`INSERT INTO buyer_invites (email, buyer_id) VALUES (${email}, ${buyerId}) RETURNING id`;
+  return row.id;
+}
+
+async function openSession(inviteId, tokenHash) {
+  await sql`
+    INSERT INTO buyer_sessions (invite_id, token_hash, expires_at)
+    VALUES (${inviteId}, ${tokenHash}, now() + interval '1 day')
+  `;
+}
+
+test("a session lasts only while its address is invited", async () => {
+  await migrate();
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const withCompany = await invite("ana@memories.test", memories.id);
+  const prospect = await invite("sam@prospect.test");
+  await openSession(withCompany, "hash-ana");
+  await openSession(prospect, "hash-sam");
+
+  const [ana] = await buyerSession("hash-ana");
+  assert.equal(ana.email, "ana@memories.test");
+  assert.equal(ana.company, "Memories.ai");
+
+  const [sam] = await buyerSession("hash-sam");
+  assert.equal(sam.buyerId, null, "invited with no company yet");
+
+  await sql`UPDATE buyer_invites SET revoked_at = now() WHERE id = ${prospect}`;
+  assert.equal((await buyerSession("hash-sam")).length, 0, "taken off the list, the session stops at once");
+
+  /* A session from the password days has no invite and opens nothing. */
+  await sql`
+    INSERT INTO buyer_sessions (buyer_id, token_hash, expires_at)
+    VALUES (${memories.id}, 'hash-old', now() + interval '1 day')
+  `;
+  assert.equal((await buyerSession("hash-old")).length, 0);
+});
+
+test("refuses a second invite for the same address in another case", async () => {
+  await migrate();
+  await invite("ana@memories.test");
+  await assert.rejects(invite("Ana@Memories.test"), /duplicate key/);
+});
+
+test("keeps a cart per person and lists only datasets still in the catalog", async () => {
+  await migrate();
+  await seedRoom();
+  const ana = await invite("ana@memories.test");
+  const sam = await invite("sam@prospect.test");
+
+  /* Mirrors `addToCart`: only a ref the catalog has, and once. */
+  const add = (inviteId, ref) => sql`
+    INSERT INTO buyer_cart_items (invite_id, dataset_ref)
+    SELECT ${inviteId}, d.ref FROM sample_room_datasets d WHERE d.ref = ${ref} AND d.removed_at IS NULL
+    ON CONFLICT DO NOTHING
+  `;
+  /* Mirrors `listCart`. */
+  const cart = (inviteId) => sql`
+    SELECT d.ref, d.title, d.field, d.geography, d.format, c.added_at AS "addedAt"
+    FROM buyer_cart_items c
+    JOIN sample_room_datasets d ON d.ref = c.dataset_ref AND d.removed_at IS NULL
+    WHERE c.invite_id = ${inviteId}
+    ORDER BY c.added_at, d.ref
+  `;
+
+  await add(ana, "BTR-001");
+  await add(ana, "BTR-001");
+  await add(ana, "BTR-002");
+  await add(ana, "BTR-003");
+  await add(ana, "NOPE-1");
+  await add(sam, "BTR-004");
+
+  assert.deepEqual((await cart(ana)).map((l) => l.ref), ["BTR-001", "BTR-002"], "no withdrawn or unknown dataset, none twice");
+  assert.deepEqual((await cart(sam)).map((l) => l.ref), ["BTR-004"], "another person's cart is their own");
+
+  await sql`UPDATE sample_room_datasets SET removed_at = now() WHERE ref = 'BTR-002'`;
+  assert.deepEqual((await cart(ana)).map((l) => l.ref), ["BTR-001"], "a dataset that left the catalog leaves the cart");
+});
+
+test("lists a buyer's open SOWs and licenses, and nothing passed down or archived", async () => {
+  await migrate();
+  await createExternalTables();
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const [other] = await sql`
+    INSERT INTO buyers (username, password_hash, name, status) VALUES ('other_lab', 'x', 'Other Lab', 'approved') RETURNING id
+  `;
+  const [org] = await sql`INSERT INTO organizations (name) VALUES ('Crew') RETURNING id`;
+  const contract = (buyerId, title, extra = {}) => sql`
+    INSERT INTO contracts ${sql({ buyer_id: buyerId, org_id: org.id, title, license: "assignment", ...extra })} RETURNING id
+  `;
+  const [open] = await contract(memories.id, "Kitchen work", {
+    signed_on: "2026-11-01", total_hours: 120.5, agreement_url: "https://example.test/sow.pdf", rate_cents_per_hour: 500,
+  });
+  await contract(memories.id, "Passed down", { parent_contract_id: open.id });
+  await contract(memories.id, "Finished", { archived_at: new Date() });
+  await contract(other.id, "Theirs");
+
+  /* Mirrors `listBuyerLicenses`. */
+  const rows = await sql`
+    SELECT c.id, c.title, c.license AS kind,
+           to_char(c.signed_on, 'YYYY-MM-DD') AS "signedOn",
+           to_char(c.ends_on, 'YYYY-MM-DD') AS "endsOn",
+           c.total_hours AS "totalHours", c.agreement_url AS "agreementUrl",
+           COALESCE(
+             (SELECT array_agg(l.title ORDER BY l.title)
+              FROM contract_listings cl JOIN listings l ON l.id = cl.listing_id
+              WHERE cl.contract_id = c.id),
+             '{}'
+           ) AS listings
+    FROM contracts c
+    WHERE c.buyer_id = ${memories.id} AND c.archived_at IS NULL AND c.parent_contract_id IS NULL
+    ORDER BY c.signed_on DESC NULLS LAST, c.id DESC
+  `;
+
+  assert.deepEqual(rows.map((r) => r.title), ["Kitchen work"]);
+  assert.equal(rows[0].signedOn, "2026-11-01");
+  assert.equal(Number(rows[0].totalHours), 120.5);
+  assert.deepEqual(rows[0].listings, []);
+  assert.ok(!("rate_cents_per_hour" in rows[0]), "what Butter pays the workspace is not the buyer's to see");
+});
+
+/**
+ * No page may read what Butter pays a workspace, or a workspace's notes.
+ */
+test("the buyer app reads no seller-side money or notes", async () => {
+  const source = await readFile(path.join(ROOT, "lib", "licenses.ts"), "utf8");
+  const queries = source.slice(source.indexOf("export async function listBuyerLicenses"));
+  assert.doesNotMatch(queries, /rate_cents_per_hour|c\.notes|org_id|wallet/);
 });

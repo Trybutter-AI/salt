@@ -11,10 +11,92 @@ The seller app accepts that post only from its `NEXT_PUBLIC_MARKETPLACE_URL`.
 `lib/data-request-fields.ts` is a copy of the seller app's file of the same
 name. Change the two together.
 
-## Buyer portal
+## Buyer app
 
-A signed-in buyer gets `/portal`: every assignment collecting for them, the
-site each is recorded at, and the footage that has landed so far.
+A signed-in buyer gets five sections under one row of tabs
+(`app/(buyer)/layout.tsx`): the sample room, their cart, SOWs and licenses,
+delivery, and assignments. Signed out, each goes to the sign-in form and back.
+
+### Buyer accounts
+
+Accounts are by invitation. Butter keeps a list of work emails
+(`buyer_invites`), and an address on it signs in by proving it owns the
+address: Google, or a six digit code sent to it through Twilio Verify. There
+are no passwords. `/signup` is a request for access and creates nothing a
+person can sign in with.
+
+The form answers the same way for an address that is not invited and sends it
+nothing, so it cannot be used to find out who is on the list. Taking an
+address off the list ends its sessions at once, because every page load checks
+the list again.
+
+A person is an invite; a company is a `buyers` row, shared with the seller
+app. An invite may name a company. The cart belongs to the person. SOWs,
+licenses, delivery details and assignments belong to the company, so everyone
+invited from one company sees the same ones, and someone invited with no
+company sees the sample room and cart only.
+
+Butter changes the list through `POST /api/admin/buyer-invites` with
+`ADMIN_TOKEN` as a bearer:
+
+    { "invite": "ana@acme.com", "company": "Acme Robotics", "name": "Ana Diaz" }
+    { "revoke": "ana@acme.com" }
+
+`company` is a buyer as Butter App names it, and is left out for a prospect.
+`GET` lists who is invited and the carts buyers have sent.
+
+Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, with
+`<site>/auth/google/callback` added to the client's redirect addresses. Codes
+need the four `TWILIO_` settings in `.env.example`, and an email integration
+attached to the Verify service. Whichever is not set up is left off the form.
+
+### Sample room and cart
+
+`/samples` is a catalog of datasets Butter can supply, each with a few
+sample files. Nothing public links to it and it is not in the sitemap: a
+buyer is given the address, and signed in it is the first tab. Who a dataset
+comes from is not shown, and is not read from the database. The seller app owns `sample_room_datasets`, `sample_room_items`
+and the files, which sit under `sample-room/` in the original bucket. Butter
+adds datasets and uploads samples through that app's operator route
+(`POST /api/admin/sample-room`); this app reads. `lib/sample-room.ts` holds
+every query, and each one leaves out anything removed and any file whose upload
+never arrived.
+
+`/samples/media/[id]` checks the session and redirects to a bucket link
+signed for an hour. The buyer's email is drawn over pictures and video, so a
+screenshot says whose account it came from.
+
+A dataset can be added to the cart from its page. `/cart` lists what was
+picked and sends it to Butter with a note: that records the request
+(`buyer_cart_requests`) and empties the cart. Nothing is bought or priced
+here, and nothing is emailed; Butter reads requests from the operator route.
+
+### SOWs and licenses
+
+`/licenses` lists the company's open rows in the seller app's `contracts`
+table: what the agreement is, its legal type, when it was signed and ends, the
+hours it asks for, and the agreement document. `lib/licenses.ts` leaves out
+which workspace is on the other side, what Butter pays that workspace, the
+workspace's notes, and orders a workspace passed down to another.
+
+### Delivery
+
+`/delivery` is where a company says where its data goes: an S3 bucket
+(Amazon's or compatible) or an Azure Blob container, the two kinds Butter's
+delivery service writes to, and the keys to write there. The keys are sealed
+with `BUYER_SECRETS_KEY` (AES-256-GCM, `lib/secret-box.mjs`) before they are
+stored and are never sent back to a browser. With no key set the page says
+details cannot be saved.
+
+Saving does not start or change a delivery: the delivery service does not read
+this table. Whoever sets a delivery up reads the details with
+
+    node scripts/read-delivery.mjs "Acme Robotics"
+
+### Assignments
+
+`/portal` lists every assignment collecting for the company, the site each is
+recorded at, and the footage that has landed so far.
 
 `assignments.buyer_id` is the whole link, and the chain from there is one step
 at a time — buyer → assignment → episode (one recording session) → file (the
@@ -36,29 +118,25 @@ proxy would hold a connection open for the length of the video and break
 seeking. The signed URL never reaches the HTML, so what is in the markup is a
 path that re-checks the session on every hit.
 
-### Buyer accounts
-
-An account signs in with a user id or a work email — one field, because
-nobody should have to say which kind of credential they hold. `username` is
-for accounts held by a team rather than a person, where the login is handed
-over with the role; `email` is nullable for that reason.
-
 ## Database
 
-This app owns three tables — `buyer_interest`, `buyers` and `buyer_sessions`.
-It also reads `providers`, `provider_sessions`, `listings`, and the footage
+This app owns `buyer_interest`, `buyer_invites`, `buyer_sessions`,
+`buyer_cart_items`, `buyer_cart_requests` and `buyer_delivery_endpoints`, and
+shares `buyers` with the seller app.
+It also reads `providers`, `provider_sessions`, `listings`, the sample room's
+`sample_room_datasets` and `sample_room_items`, `contracts` and
+`contract_listings`, and the footage
 tables (`organizations`, `sites`, `assignments`, `data_episodes`,
 `data_files`, `asset_consents`), which belong to the seller app and share the
 same Postgres; that app creates and migrates them, and nothing here writes to
 them. `test/fixtures/external-tables.sql` writes down the subset this app
 depends on, so the dependency is recorded rather than implicit.
 
-`buyers` is the one table both apps write. A buyer is one company to each of
-them, so there is one row per company and each app owns a half of it: the
-seller app adds `name`, `code` and `next_kit_number` and points assignments
-at the row; this app adds the login. Neither assumes which reached the table
-first — the seller app's `upgradeOldBuyersTable` adopts the columns declared
-in `0002`, and `0004` adds its own with `IF NOT EXISTS`.
+`buyers` is the one table both apps hold columns in. A buyer is one company to
+each of them, so there is one row per company. The seller app adds `name`,
+`code` and `next_kit_number` and points assignments and contracts at the row.
+The login columns this app once added (`password_hash`, `username`) are still
+there and nothing reads them.
 
 Schema changes go in `migrations/` as numbered `.sql` files. `npm run migrate`
 applies the ones that have not run yet, recording each in `schema_migrations`

@@ -1,107 +1,87 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sql } from "../../lib/db";
-import { hashPassword, verifyPassword } from "../../lib/auth/passwords";
-import {
-  endBuyerSession,
-  findBuyerByLogin,
-  startBuyerSession,
-  type BuyerStatus,
-} from "../../lib/buyer-auth";
+import { endBuyerSession, findInvite, startBuyerSession } from "../../lib/buyer-auth";
+import { checkEmailCode, sendEmailCode } from "../../lib/auth/email-code";
 import { emailDomain } from "../../lib/auth/kyb";
 import { captureServerEvent } from "../../lib/posthog-server";
 import { localPath } from "../../lib/urls";
 import { clientAddress, loginAllowed, loginFailed, loginSucceeded } from "../../lib/auth/login-limit.mjs";
-import { headers } from "next/headers";
 
-/**
- * A hash of a random string, verified against when what was typed matches no
- * account. Without it, an unknown login answers in a fraction of the time a
- * known one takes — which would hand back the account-existence answer the
- * shared error message is there to withhold.
- */
-let unknownLoginHash: Promise<string> | null = null;
-function decoyHash(): Promise<string> {
-  unknownLoginHash ??= hashPassword(randomBytes(32).toString("hex"));
-  return unknownLoginHash;
+export type BuyerSignInState = {
+  step: "email" | "code";
+  email: string;
+  error?: string;
+  /** Development only, with no Twilio set up: the code, to show on screen. */
+  devCode?: string;
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function waitMessage(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return `Too many tries. Wait ${minutes} minute${minutes === 1 ? "" : "s"} and try again.`;
 }
 
-/** Signup takes no more than this, so nothing longer can be a real password. */
-const MAX_PASSWORD_LENGTH = 200;
+/**
+ * One form, two steps: the work email, then the code sent to it.
+ *
+ * An address that is not invited is answered the same way as one that is, and
+ * sent nothing, so the form cannot be used to find out who is on the list.
+ * Every code asked for and every wrong code counts against the address and
+ * against where the request came from.
+ */
+export async function signInBuyer(prev: BuyerSignInState, formData: FormData): Promise<BuyerSignInState> {
+  const intent = formData.get("intent")?.toString();
+  if (intent === "restart") return { step: "email", email: "" };
 
-export type BuyerLoginFormState = {
-  status: "idle" | "error";
-  message?: string;
-};
-
-/** Why a real, correctly-authenticated account still can't sign in. */
-const STATUS_BLOCKED: Record<Exclude<BuyerStatus, "approved">, string> = {
-  pending:
-    "Your access request is still under review — we'll email your sign-in details once it's approved.",
-  rejected:
-    "This account isn't approved for marketplace access. Reply to our email if you think that's wrong.",
-  suspended: "This account is suspended. Get in touch and we'll sort it out.",
-};
-
-export async function logInBuyer(
-  _prev: BuyerLoginFormState,
-  formData: FormData
-): Promise<BuyerLoginFormState> {
-  const login = (formData.get("login")?.toString() ?? "").trim();
-  const password = formData.get("password")?.toString() ?? "";
-  /* Only a path on this origin, so a `?next=` somebody else put in a link
-     cannot turn the sign-in form into a redirect to their own site. */
-  const next = localPath(formData.get("next")?.toString(), "/portal");
-
-  if (!login || !password) {
-    return { status: "error", message: "Enter your user id or email, and your password." };
-  }
-  if (!sql) {
-    return { status: "error", message: "Sign-in is unavailable right now." };
-  }
-
-  /* Before any hashing: a long run of guesses, or one enormous "password",
-     would otherwise cost a scrypt each. */
+  if (!sql) return { ...prev, error: "Sign-in is unavailable right now." };
   const from = clientAddress(await headers());
-  if (password.length > MAX_PASSWORD_LENGTH) {
-    return { status: "error", message: "That login and password don't match an account." };
-  }
-  const wait = loginAllowed(login, from);
-  if (wait !== null) {
-    const minutes = Math.max(1, Math.ceil(wait / 60));
-    return {
-      status: "error",
-      message: `Too many tries. Wait ${minutes} minute${minutes === 1 ? "" : "s"} and try again.`,
-    };
-  }
 
-  const buyer = await findBuyerByLogin(login);
+  if (prev.step === "email" || intent === "resend") {
+    const typed = prev.step === "code" ? prev.email : (formData.get("email")?.toString() ?? "");
+    const email = typed.trim().toLowerCase();
+    if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
+      return { step: "email", email: "", error: "Check your email address." };
+    }
+    const wait = loginAllowed(email, from);
+    if (wait !== null) return { ...prev, email, error: waitMessage(wait) };
+    loginFailed(email, from);
 
-  /* Same message — and the same amount of work — for "no such account",
-     "wrong password", and a company row the seller app created that has
-     never been given a login, so the form can't be used to find out which
-     of the three it was. */
-  const ok = await verifyPassword(password, buyer?.passwordHash ?? (await decoyHash()));
-  if (!buyer || !ok) {
-    loginFailed(login, from);
-    return { status: "error", message: "That login and password don't match an account." };
-  }
-  loginSucceeded(login);
+    const invite = await findInvite(email);
+    if (!invite) return { step: "code", email };
 
-  if (buyer.status !== "approved") {
-    return { status: "error", message: STATUS_BLOCKED[buyer.status] };
+    const sent = await sendEmailCode(invite.email.toLowerCase());
+    if (!sent.ok) return { step: "email", email: "", error: sent.reason };
+    return { step: "code", email, devCode: sent.devCode };
   }
 
-  await startBuyerSession(buyer.buyerId);
-  await captureServerEvent(`buyer:${buyer.email ?? buyer.username}`, "buyer_logged_in", {
-    email_domain: buyer.email ? emailDomain(buyer.email) : null,
+  const email = prev.email;
+  const wait = loginAllowed(email, from);
+  if (wait !== null) return { ...prev, error: waitMessage(wait) };
+
+  const code = (formData.get("code")?.toString() ?? "").replace(/\D/g, "");
+  const invite = await findInvite(email);
+  const checked = invite
+    ? await checkEmailCode(invite.email.toLowerCase(), code)
+    : { ok: false as const, reason: "That code did not work. Check it, or ask for a new one." };
+  if (!invite || !checked.ok) {
+    loginFailed(email, from);
+    return { ...prev, error: checked.ok ? undefined : checked.reason };
+  }
+  loginSucceeded(email);
+
+  await startBuyerSession(invite);
+  await captureServerEvent(`buyer:${invite.email}`, "buyer_logged_in", {
+    method: "email_code",
+    email_domain: emailDomain(invite.email),
   });
 
   revalidatePath("/", "layout");
-  redirect(next);
+  redirect(localPath(formData.get("next")?.toString(), "/samples"));
 }
 
 export async function logOutBuyer(): Promise<void> {
