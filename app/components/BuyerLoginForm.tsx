@@ -10,7 +10,7 @@ export default function BuyerLoginForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState(signInBuyer, initialState);
 
   return (
-    <form action={formAction} className="formGrid" aria-label="Buyer log in">
+    <form action={formAction} className="formGrid" aria-label="Log in">
       {next ? <input type="hidden" name="next" value={next} /> : null}
 
       {state.step === "email" ? (

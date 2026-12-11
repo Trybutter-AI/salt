@@ -7,7 +7,7 @@ import { isGoogleAuthConfigured } from "../../lib/auth/google";
 import { localPath, loginUrl } from "../../lib/urls";
 
 export const metadata: Metadata = {
-  title: "Buyer log in",
+  title: "Log in",
   description: "Log in to your Butter buyer account. Buyer accounts are by invitation.",
   alternates: { canonical: "/login" },
   robots: { index: false },
@@ -37,7 +37,7 @@ export default async function MarketplaceLoginPage({
 
   return (
     <main className="formSection">
-      <h1 className="formH1">Buyer log in</h1>
+      <h1 className="formH1">Log in</h1>
 
       {error && GOOGLE_ERRORS[error] && (
         <p className="formMsg formMsg-error" role="alert">
