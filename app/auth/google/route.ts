@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const short = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 };
   const cookieStore = await cookies();
   cookieStore.set(GOOGLE_OAUTH_STATE_COOKIE, state, short);
-  cookieStore.set(GOOGLE_NEXT_COOKIE, localPath(req.nextUrl.searchParams.get("next"), "/sample-room"), short);
+  cookieStore.set(GOOGLE_NEXT_COOKIE, localPath(req.nextUrl.searchParams.get("next"), "/samples"), short);
 
   return NextResponse.redirect(googleAuthUrl(new URL("/auth/google/callback", origin).toString(), state));
 }

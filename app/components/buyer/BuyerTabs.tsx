@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 export default function BuyerTabs({ cart, company }: { cart: number; company: string | null }) {
   const pathname = usePathname();
   const tabs = [
-    { href: "/sample-room", label: "Sample room" },
+    { href: "/samples", label: "Sample room" },
     { href: "/cart", label: cart > 0 ? `Cart (${cart})` : "Cart" },
     { href: "/licenses", label: "SOWs and licenses" },
     { href: "/delivery", label: "Delivery" },

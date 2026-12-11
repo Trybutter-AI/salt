@@ -31,7 +31,7 @@ export default async function MarketplaceLoginPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const { next, error } = await searchParams;
-  const safeNext = localPath(next, "/sample-room");
+  const safeNext = localPath(next, "/samples");
 
   if (await verifyBuyerSession()) redirect(safeNext);
 

@@ -81,7 +81,7 @@ export async function signInBuyer(prev: BuyerSignInState, formData: FormData): P
   });
 
   revalidatePath("/", "layout");
-  redirect(localPath(formData.get("next")?.toString(), "/sample-room"));
+  redirect(localPath(formData.get("next")?.toString(), "/samples"));
 }
 
 export async function logOutBuyer(): Promise<void> {

@@ -13,7 +13,7 @@ import styles from "./sample-room.module.css";
  * can read at the size of a tile.
  */
 export default function RoomMedia({ item, viewer }: { item: Pick<RoomItem, "id" | "kind" | "title">; viewer: string }) {
-  const src = `/sample-room/media/${item.id}`;
+  const src = `/samples/media/${item.id}`;
   const block = (e: React.SyntheticEvent) => e.preventDefault();
   const [large, setLarge] = useState(false);
 

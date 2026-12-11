@@ -27,10 +27,11 @@ function Row({ d, inCart }: { d: RoomDataset; inCart: boolean }) {
       <span className={styles.mono}>{d.ref}</span>
       <span className={styles.name}>
         {d.title}
-        <span className={styles.tags}>
-          <span className={styles.tag}>{d.source}</span>
-          {inCart && <span className={`${styles.tag} ${styles.tagRef}`}>In cart</span>}
-        </span>
+        {inCart && (
+          <span className={styles.tags}>
+            <span className={`${styles.tag} ${styles.tagRef}`}>In cart</span>
+          </span>
+        )}
       </span>
       <span className={styles.mono}>{d.onHand || <span className={styles.dim}>Not stated</span>}</span>
       <span className={styles.mono}>{d.geography || <span className={styles.dim}>Not stated</span>}</span>
@@ -48,7 +49,7 @@ function Row({ d, inCart }: { d: RoomDataset; inCart: boolean }) {
   return (
     <li>
       {d.files > 0 ? (
-        <Link href={`/sample-room/${d.ref}`} className={styles.row}>
+        <Link href={`/samples/${d.ref}`} className={styles.row}>
           {cells}
         </Link>
       ) : (
@@ -60,7 +61,7 @@ function Row({ d, inCart }: { d: RoomDataset; inCart: boolean }) {
 
 /** The catalog: every dataset Butter can supply, with a sample one click in. */
 export default async function SampleRoomPage() {
-  const buyer = await requireBuyer("/sample-room");
+  const buyer = await requireBuyer("/samples");
   const inCart = await cartRefs(buyer.inviteId);
 
   const datasets = await listRoomDatasets();

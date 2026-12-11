@@ -8,7 +8,7 @@ import { captureServerEvent } from "../../lib/posthog-server";
 /* Each action finds the buyer from the session itself: a form field never says whose cart it is. */
 
 function refresh() {
-  revalidatePath("/sample-room", "layout");
+  revalidatePath("/samples", "layout");
   revalidatePath("/cart");
 }
 

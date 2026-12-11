@@ -10,6 +10,9 @@ import { sql } from "./db";
  * nothing more. The samples belong to no workspace and no one buyer, so every
  * approved account sees the same room.
  *
+ * Who a dataset comes from is on the seller app's row and is not read here:
+ * Butter does not name its sources to buyers for now.
+ *
  * Every query here leaves out a dataset or file that was removed, and a file
  * whose upload never arrived, so a page that forgets cannot show one.
  */
@@ -22,8 +25,6 @@ export type RoomDataset = {
   title: string;
   /** The heading it is listed under, such as "Health care". */
   field: string;
-  /** Who the dataset comes from, shown as a tag. */
-  source: string;
   onHand: string;
   geography: string;
   format: string;
@@ -49,7 +50,7 @@ type DatasetRow = Omit<RoomDataset, "files" | "lengthSeconds"> & { files: string
 export async function listRoomDatasets(): Promise<RoomDataset[]> {
   if (!sql) return [];
   const rows = await sql<DatasetRow[]>`
-    SELECT d.ref, d.title, d.field, d.source, d.on_hand AS "onHand", d.geography, d.format, d.description,
+    SELECT d.ref, d.title, d.field, d.on_hand AS "onHand", d.geography, d.format, d.description,
            count(i.id) AS files, COALESCE(sum(i.length_seconds), 0) AS "lengthSeconds"
     FROM sample_room_datasets d
     LEFT JOIN sample_room_items i

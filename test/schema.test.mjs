@@ -484,7 +484,7 @@ async function seedRoom() {
 /** Mirrors `listRoomDatasets`. */
 function roomDatasets() {
   return sql`
-    SELECT d.ref, d.title, d.field, d.source, d.on_hand AS "onHand", d.geography, d.format, d.description,
+    SELECT d.ref, d.title, d.field, d.on_hand AS "onHand", d.geography, d.format, d.description,
            count(i.id) AS files, COALESCE(sum(i.length_seconds), 0) AS "lengthSeconds"
     FROM sample_room_datasets d
     LEFT JOIN sample_room_items i
@@ -522,6 +522,7 @@ test("lists the sample room by field, counting only files that arrived", async (
 
   const rows = await roomDatasets();
 
+  assert.ok(!("source" in rows[0]), "who a dataset comes from is not read for a buyer");
   assert.deepEqual(
     rows.map((r) => r.ref),
     ["BTR-004", "BTR-001", "BTR-002"],

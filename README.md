@@ -52,15 +52,17 @@ attached to the Verify service. Whichever is not set up is left off the form.
 
 ### Sample room and cart
 
-`/sample-room` is a catalog of datasets Butter can supply, each with a few
-sample files. The seller app owns `sample_room_datasets`, `sample_room_items`
+`/samples` is a catalog of datasets Butter can supply, each with a few
+sample files. Nothing public links to it and it is not in the sitemap: a
+buyer is given the address, and signed in it is the first tab. Who a dataset
+comes from is not shown, and is not read from the database. The seller app owns `sample_room_datasets`, `sample_room_items`
 and the files, which sit under `sample-room/` in the original bucket. Butter
 adds datasets and uploads samples through that app's operator route
 (`POST /api/admin/sample-room`); this app reads. `lib/sample-room.ts` holds
 every query, and each one leaves out anything removed and any file whose upload
 never arrived.
 
-`/sample-room/media/[id]` checks the session and redirects to a bucket link
+`/samples/media/[id]` checks the session and redirects to a bucket link
 signed for an hour. The buyer's email is drawn over pictures and video, so a
 screenshot says whose account it came from.
 

@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 export default async function SampleDatasetPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
   /* Signed out, a ref that exists and one that does not both go to the sign-in form. */
-  const buyer = await requireBuyer(`/sample-room/${encodeURIComponent(ref)}`);
+  const buyer = await requireBuyer(`/samples/${encodeURIComponent(ref)}`);
 
   const found = await getRoomDataset(ref);
   if (!found) notFound();
@@ -44,7 +44,7 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
     <main className={styles.page}>
       <div className={styles.room}>
         <nav className={styles.crumb}>
-          <Link href="/sample-room" className={styles.link}>
+          <Link href="/samples" className={styles.link}>
             ← Sample room
           </Link>
           <span>{dataset.field}</span>
@@ -52,7 +52,6 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
 
         <div className={styles.tags}>
           <span className={`${styles.tag} ${styles.tagRef}`}>{dataset.ref}</span>
-          <span className={styles.tag}>{dataset.source}</span>
         </div>
         <h1 className={styles.headline}>{dataset.title}</h1>
         {dataset.description && <p className={styles.lede}>{dataset.description}</p>}

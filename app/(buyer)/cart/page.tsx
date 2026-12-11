@@ -22,7 +22,7 @@ export default async function CartPage() {
 
       {lines.length === 0 ? (
         <p className="wbEmpty">
-          Your cart is empty. <Link href="/sample-room">Open the sample room</Link>
+          Your cart is empty. <Link href="/samples">Open the sample room</Link>
         </p>
       ) : (
         <>
@@ -42,7 +42,7 @@ export default async function CartPage() {
                   <tr key={line.ref}>
                     <td className="wbMono">{line.ref}</td>
                     <td>
-                      <Link href={`/sample-room/${line.ref}`} className="portalRowLink">
+                      <Link href={`/samples/${line.ref}`} className="portalRowLink">
                         {line.title}
                       </Link>
                       <div className="portalRowMeta">{line.field}</div>
