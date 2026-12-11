@@ -1,0 +1,98 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { RoomItem } from "../../../lib/sample-room";
+import styles from "./sample-room.module.css";
+
+/**
+ * One sample, played in the room. The file comes through a route that checks
+ * the buyer's session, and the buyer's login sits over pictures and video so
+ * a screenshot says whose account it came from.
+ *
+ * A picture opens large when clicked: most are pages of text, which nobody
+ * can read at the size of a tile.
+ */
+export default function RoomMedia({ item, viewer }: { item: Pick<RoomItem, "id" | "kind" | "title">; viewer: string }) {
+  const src = `/sample-room/media/${item.id}`;
+  const block = (e: React.SyntheticEvent) => e.preventDefault();
+  const [large, setLarge] = useState(false);
+
+  useEffect(() => {
+    if (!large) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLarge(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [large]);
+
+  if (item.kind === "audio") {
+    return (
+      <audio
+        className={styles.audio}
+        src={src}
+        controls
+        controlsList="nodownload noplaybackrate"
+        preload="none"
+        onContextMenu={block}
+      />
+    );
+  }
+
+  if (item.kind === "video") {
+    return (
+      <div className={styles.frame} onContextMenu={block}>
+        <video
+          src={src}
+          controls
+          controlsList="nodownload noremoteplayback"
+          disablePictureInPicture
+          playsInline
+          preload="metadata"
+        />
+        <span className={styles.mark} aria-hidden>
+          {viewer}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`${styles.frame} ${styles.frameButton}`}
+        onClick={() => setLarge(true)}
+        onContextMenu={block}
+        aria-label={`Enlarge ${item.title}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={item.title} loading="lazy" draggable={false} />
+        <span className={styles.mark} aria-hidden>
+          {viewer}
+        </span>
+      </button>
+      {large && (
+        <div
+          className={styles.large}
+          role="dialog"
+          aria-modal
+          aria-label={item.title}
+          onClick={() => setLarge(false)}
+          onContextMenu={block}
+        >
+          <div className={styles.largeSheet}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={item.title} draggable={false} />
+            <span className={styles.largeMark} aria-hidden>
+              {viewer}
+            </span>
+          </div>
+          <button type="button" className={styles.largeClose} autoFocus>
+            Close
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

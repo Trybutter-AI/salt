@@ -6,7 +6,8 @@ const SITE_URL =
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/" },
+      /* Signed-in pages: nothing there for a crawler, and their addresses stay out of search. */
+      { userAgent: "*", allow: "/", disallow: ["/sample-room", "/portal"] },
       { userAgent: "GPTBot", allow: "/" },
       { userAgent: "ChatGPT-User", allow: "/" },
       { userAgent: "OAI-SearchBot", allow: "/" },

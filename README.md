@@ -36,6 +36,23 @@ proxy would hold a connection open for the length of the video and break
 seeking. The signed URL never reaches the HTML, so what is in the markup is a
 path that re-checks the session on every hit.
 
+## Sample room
+
+`/sample-room` is a catalog of datasets Butter can supply, each with a few
+sample files, for any signed-in buyer whose account is approved. Signed out, it
+goes to the sign-in form and back. Every approved account sees the same room.
+
+The seller app owns `sample_room_datasets`, `sample_room_items` and the files,
+which sit under `sample-room/` in the original bucket. Butter adds datasets and
+uploads samples through that app's operator route
+(`POST /api/admin/sample-room`); this app reads. `lib/sample-room.ts` holds
+every query, and each one leaves out anything removed and any file whose upload
+never arrived.
+
+`/sample-room/media/[id]` checks the session and redirects to a bucket link
+signed for an hour. The buyer's login is drawn over pictures and video, so a
+screenshot says whose account it came from.
+
 ### Buyer accounts
 
 An account signs in with a user id or a work email — one field, because
@@ -46,7 +63,8 @@ over with the role; `email` is nullable for that reason.
 ## Database
 
 This app owns three tables — `buyer_interest`, `buyers` and `buyer_sessions`.
-It also reads `providers`, `provider_sessions`, `listings`, and the footage
+It also reads `providers`, `provider_sessions`, `listings`, the sample room's
+`sample_room_datasets` and `sample_room_items`, and the footage
 tables (`organizations`, `sites`, `assignments`, `data_episodes`,
 `data_files`, `asset_consents`), which belong to the seller app and share the
 same Postgres; that app creates and migrates them, and nothing here writes to

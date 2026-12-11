@@ -1,0 +1,385 @@
+/* The sample room: a quiet catalog. Ruled rows on one gutter, headings in the
+   sans face, every stated fact in mono, and nothing boxed but the tags. */
+
+.page {
+  background: var(--surface);
+  color: var(--blue);
+  min-height: 100vh;
+}
+
+.room {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 2.5rem 2.5rem 6rem;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+}
+
+/* ── The bar: where you are ── */
+.bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1.1rem;
+  border-bottom: var(--hairline) solid var(--line);
+}
+.title {
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  margin: 0;
+}
+.tally {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  opacity: 0.7;
+  margin: 1rem 0 0;
+}
+
+.link {
+  font: inherit;
+  color: var(--blue);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-heavy);
+}
+.link:hover {
+  text-decoration-color: var(--blue);
+}
+.link:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ── The catalog ── */
+.cols,
+.row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 9.5rem;
+  column-gap: 1.25rem;
+  align-items: center;
+}
+.cols {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  opacity: 0.65;
+  padding: 1.6rem 0 0.6rem;
+}
+.field {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.5rem 0 0.55rem;
+  border-bottom: var(--rule) solid var(--blue);
+}
+.field h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.field span {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  opacity: 0.65;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  padding: 0.95rem 0;
+  border-bottom: var(--hairline) solid var(--line-soft);
+  color: inherit;
+  text-decoration: none;
+}
+a.row:hover {
+  background: var(--butter-yellow-soft);
+  box-shadow: -0.75rem 0 0 var(--butter-yellow-soft), 0.75rem 0 0 var(--butter-yellow-soft);
+}
+a.row:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.name {
+  font-size: 1rem;
+  line-height: 1.35;
+  min-width: 0;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+.tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1;
+  padding: 0.3rem 0.45rem;
+  border: var(--hairline) solid var(--line-strong);
+  white-space: nowrap;
+}
+.tagRef {
+  border-color: var(--blue);
+  background: var(--yellow);
+}
+.open {
+  text-align: right;
+  line-height: 1.35;
+}
+.open small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  opacity: 0.65;
+}
+.dim {
+  opacity: 0.45;
+}
+
+/* ── One dataset ── */
+.crumb {
+  display: flex;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  margin: 0 0 1.6rem;
+}
+.crumb span {
+  opacity: 0.6;
+}
+.headline {
+  font-size: clamp(1.7rem, 3.2vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  margin: 0.9rem 0 0;
+  max-width: 24ch;
+}
+.lede {
+  font-size: 1rem;
+  line-height: 1.6;
+  max-width: 62ch;
+  margin: 1.1rem 0 0;
+  opacity: 0.8;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 1.9rem 0 0;
+  padding: 0;
+  border-top: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.facts > div {
+  padding: 1rem 2rem 1rem 0;
+  margin-right: 2rem;
+  border-right: var(--hairline) solid var(--line);
+  min-width: 9rem;
+}
+.facts > div:last-child {
+  border-right: 0;
+  margin-right: 0;
+}
+.facts dt {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  margin-bottom: 0.4rem;
+}
+.facts dd {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.file {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1.2fr) minmax(0, 1.6fr) 4.5rem;
+  column-gap: 1.25rem;
+  align-items: center;
+  padding: 0.85rem 0;
+  border-bottom: var(--hairline) solid var(--line-soft);
+}
+.file p {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  opacity: 0.7;
+  margin: 0.2rem 0 0;
+}
+.length {
+  text-align: right;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.75rem 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 1.25rem 0 0;
+}
+.grid h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0.7rem 0 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.grid p {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  opacity: 0.7;
+  margin: 0.2rem 0 0;
+}
+
+.frame {
+  position: relative;
+  background: var(--butter-ink-dark);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  user-select: none;
+}
+.frame video,
+.frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.mark {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #fff;
+  opacity: 0.55;
+  text-shadow: 0 0 3px #000;
+  pointer-events: none;
+}
+.frameButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  cursor: zoom-in;
+}
+.frameButton:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* A picture opened large: wide enough to read a page, scrolled if it is tall. */
+.large {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: auto;
+  padding: 3.5rem 1.25rem 2.5rem;
+  background: color-mix(in srgb, var(--butter-ink-dark) 94%, transparent);
+  cursor: zoom-out;
+  user-select: none;
+}
+.largeSheet {
+  position: relative;
+  width: fit-content;
+  max-width: min(100%, 1100px);
+  margin: 0 auto;
+}
+.largeSheet img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.largeMark {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: #fff;
+  opacity: 0.6;
+  text-shadow: 0 0 3px #000;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+.largeClose {
+  position: fixed;
+  top: 0.9rem;
+  right: 1.25rem;
+  font: inherit;
+  font-size: 0.88rem;
+  color: #fff;
+  background: none;
+  border: var(--hairline) solid rgba(255, 255, 255, 0.5);
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+
+.audio {
+  width: 100%;
+  height: 36px;
+  display: block;
+}
+
+.empty {
+  font-size: 0.95rem;
+  opacity: 0.7;
+  padding: 2rem 0;
+}
+
+@media (max-width: 860px) {
+  .room {
+    padding: 1.5rem 1.25rem 4rem;
+  }
+  .cols {
+    display: none;
+  }
+  .row {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.3rem;
+  }
+  .row > :nth-child(1) {
+    grid-column: 1 / -1;
+  }
+  .row > :nth-child(3),
+  .row > :nth-child(4),
+  .row > :nth-child(5) {
+    grid-column: 1;
+  }
+  .open {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .file {
+    grid-template-columns: 2rem 1fr 3.5rem;
+  }
+  .file > :nth-child(3) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 0.5rem;
+  }
+}

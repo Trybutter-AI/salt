@@ -445,3 +445,112 @@ test("hands out an object key only for a clean file on the buyer's own assignmen
     "another buyer's footage is not theirs to read"
   );
 });
+
+/**
+ * The sample room's reads, against the seller app's two tables. Written out
+ * for the same reason as the footage queries: `lib/sample-room.ts` pulls in
+ * `server-only`. Change both together.
+ */
+async function seedRoom() {
+  await createExternalTables();
+  const dataset = (ref, title, field, position, removed = false) => sql`
+    INSERT INTO sample_room_datasets (ref, title, field, source, geography, position, removed_at)
+    VALUES (${ref}, ${title}, ${field}, 'Partner', 'India', ${position}, ${removed ? new Date() : null})
+    RETURNING id
+  `;
+  const [xray] = await dataset("BTR-001", "Chest X-rays", "Health care", 1);
+  const [audio] = await dataset("BTR-002", "Call audio", "Health care", 2);
+  const [gone] = await dataset("BTR-003", "Withdrawn", "Health care", 3, true);
+  await dataset("BTR-004", "Kitchen video", "Egocentric video", 0);
+
+  const item = (datasetId, key, { kind = "image", length = null, uploaded = true, removed = false, position = 0 } = {}) => sql`
+    INSERT INTO sample_room_items
+      (dataset_id, title, source, category, kind, object_key, filename, content_type,
+       position, length_seconds, uploaded_at, removed_at)
+    VALUES (${datasetId}, ${key}, 'Partner', 'Health care', ${kind}, ${`sample-room/${key}`}, ${key},
+            ${kind === "audio" ? "audio/wav" : "image/png"}, ${position}, ${length},
+            ${uploaded ? new Date() : null}, ${removed ? new Date() : null})
+    RETURNING id
+  `;
+  const [shown] = await item(xray.id, "b.png", { position: 2 });
+  await item(xray.id, "a.png", { position: 1 });
+  const [waiting] = await item(xray.id, "waiting.png", { uploaded: false });
+  const [removed] = await item(xray.id, "removed.png", { removed: true });
+  await item(audio.id, "one.wav", { kind: "audio", length: 90 });
+  await item(audio.id, "two.wav", { kind: "audio", length: 150 });
+  const [orphan] = await item(gone.id, "orphan.png");
+
+  return { shown: shown.id, waiting: waiting.id, removed: removed.id, orphan: orphan.id };
+}
+
+/** Mirrors `listRoomDatasets`. */
+function roomDatasets() {
+  return sql`
+    SELECT d.ref, d.title, d.field, d.source, d.on_hand AS "onHand", d.geography, d.format, d.description,
+           count(i.id) AS files, COALESCE(sum(i.length_seconds), 0) AS "lengthSeconds"
+    FROM sample_room_datasets d
+    LEFT JOIN sample_room_items i
+      ON i.dataset_id = d.id AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
+    WHERE d.removed_at IS NULL
+    GROUP BY d.id
+    ORDER BY min(d.position) OVER (PARTITION BY d.field), d.field, d.position, d.id
+  `;
+}
+
+/** Mirrors the file list in `getRoomDataset`. */
+function roomItems(ref) {
+  return sql`
+    SELECT i.id, i.title, i.description, i.kind, i.length_seconds AS "lengthSeconds"
+    FROM sample_room_items i
+    JOIN sample_room_datasets d ON d.id = i.dataset_id
+    WHERE d.ref = ${ref} AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
+    ORDER BY i.position, i.id
+  `;
+}
+
+/** Mirrors `getRoomObject`. */
+function roomObject(id) {
+  return sql`
+    SELECT i.object_key AS "objectKey", i.content_type AS "contentType"
+    FROM sample_room_items i
+    JOIN sample_room_datasets d ON d.id = i.dataset_id AND d.removed_at IS NULL
+    WHERE i.id = ${id} AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
+  `;
+}
+
+test("lists the sample room by field, counting only files that arrived", async () => {
+  await migrate();
+  await seedRoom();
+
+  const rows = await roomDatasets();
+
+  assert.deepEqual(
+    rows.map((r) => r.ref),
+    ["BTR-004", "BTR-001", "BTR-002"],
+    "fields in the order of their first dataset, and no withdrawn dataset"
+  );
+  const xray = rows.find((r) => r.ref === "BTR-001");
+  assert.equal(Number(xray.files), 2, "not the file still waiting, nor the removed one");
+  const audio = rows.find((r) => r.ref === "BTR-002");
+  assert.equal(Number(audio.lengthSeconds), 240);
+  assert.equal(Number(rows[0].files), 0, "a dataset with no sample is still listed");
+
+  assert.deepEqual(
+    (await roomItems("BTR-001")).map((i) => i.title),
+    ["a.png", "b.png"],
+    "in the order Butter gave"
+  );
+});
+
+test("hands out a sample's key only while it is in the room", async () => {
+  await migrate();
+  const seeded = await seedRoom();
+
+  const [ok] = await roomObject(seeded.shown);
+  assert.equal(ok.objectKey, "sample-room/b.png");
+  assert.equal(ok.contentType, "image/png");
+
+  assert.equal((await roomObject(seeded.waiting)).length, 0, "no file arrived");
+  assert.equal((await roomObject(seeded.removed)).length, 0, "taken out of the room");
+  assert.equal((await roomObject(seeded.orphan)).length, 0, "its dataset was withdrawn");
+});

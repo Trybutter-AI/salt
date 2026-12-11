@@ -136,3 +136,40 @@ CREATE TABLE IF NOT EXISTS asset_consents (
   ),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- The sample room. Butter fills both through the seller app's operator route;
+-- this app reads them for signed-in buyers. A file counts once `uploaded_at`
+-- is set, and `removed_at` takes a dataset or a file out.
+CREATE TABLE IF NOT EXISTS sample_room_datasets (
+  id BIGSERIAL PRIMARY KEY,
+  ref TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  field TEXT NOT NULL,
+  source TEXT NOT NULL,
+  on_hand TEXT NOT NULL DEFAULT '',
+  geography TEXT NOT NULL DEFAULT '',
+  format TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL DEFAULT 0,
+  removed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sample_room_items (
+  id BIGSERIAL PRIMARY KEY,
+  dataset_id BIGINT REFERENCES sample_room_datasets(id),
+  title TEXT NOT NULL,
+  source TEXT NOT NULL,
+  category TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL CHECK (kind IN ('video', 'audio', 'image')),
+  object_key TEXT NOT NULL UNIQUE,
+  filename TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  size_bytes BIGINT,
+  position INTEGER NOT NULL DEFAULT 0,
+  length_seconds INTEGER,
+  uploaded_at TIMESTAMPTZ,
+  removed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

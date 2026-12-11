@@ -16,6 +16,10 @@ export default async function MarketplaceNav() {
      Only one of the two is ever displayed. */
   const accountActions = (
     <>
+      {/* Signed out, this goes to the sign-in form and back. */}
+      <Link href="/sample-room" className="marketNavSellLink">
+        Sample room
+      </Link>
       <Link href="/data-request" className="marketNavSellLink">
         Request data
       </Link>
