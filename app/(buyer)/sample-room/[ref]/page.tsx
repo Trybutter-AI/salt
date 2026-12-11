@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import RoomMedia from "../../components/sample-room/RoomMedia";
-import styles from "../../components/sample-room/sample-room.module.css";
-import { requireBuyer } from "../../../lib/buyer-portal";
-import { getRoomDataset } from "../../../lib/sample-room";
-import { clock, fileCount, playback } from "../../../lib/sample-room-format";
+import RoomMedia from "../../../components/sample-room/RoomMedia";
+import styles from "../../../components/sample-room/sample-room.module.css";
+import { requireBuyer } from "../../../../lib/buyer-portal";
+import { getRoomDataset } from "../../../../lib/sample-room";
+import { cartRefs } from "../../../../lib/cart";
+import { addToCartAction, removeFromCartAction } from "../../../actions/cart";
+import { clock, fileCount, playback } from "../../../../lib/sample-room-format";
 
 export const metadata: Metadata = {
   title: "Sample room",
@@ -24,8 +26,10 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
   if (!found) notFound();
   const { dataset, items } = found;
 
+  const inCart = (await cartRefs(buyer.inviteId)).has(dataset.ref);
+
   /* Stamped over pictures and video. */
-  const viewer = buyer.email ?? buyer.username ?? buyer.name;
+  const viewer = buyer.email;
 
   const listed = items.filter((i) => i.kind === "audio");
   const shown = items.filter((i) => i.kind !== "audio");
@@ -52,6 +56,25 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
         </div>
         <h1 className={styles.headline}>{dataset.title}</h1>
         {dataset.description && <p className={styles.lede}>{dataset.description}</p>}
+
+        <form action={inCart ? removeFromCartAction : addToCartAction} className={styles.cart}>
+          <input type="hidden" name="ref" value={dataset.ref} />
+          {inCart ? (
+            <>
+              <span className={styles.mono}>In cart</span>
+              <button type="submit" className={styles.link}>
+                Remove
+              </button>
+              <Link href="/cart" className={styles.link}>
+                Cart
+              </Link>
+            </>
+          ) : (
+            <button type="submit" className={styles.add}>
+              Add to cart
+            </button>
+          )}
+        </form>
 
         <dl className={styles.facts}>
           {facts

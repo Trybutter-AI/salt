@@ -9162,3 +9162,106 @@ body[data-wb-rail="collapsed"] .workbench {
     padding: 1.25rem 1.1rem 0;
   }
 }
+
+/* ── The buyer app ──
+   One row of tabs under the header, on the same gutter as the pages below
+   it, and the few form pieces the workbench vocabulary does not carry. */
+.buyerTabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0 2.5rem;
+  border-bottom: var(--hairline) solid var(--line);
+  background: var(--surface);
+}
+.buyerTabsList {
+  display: flex;
+  gap: 1.75rem;
+  overflow-x: auto;
+}
+.buyerTab {
+  padding: 0.95rem 0 0.8rem;
+  font-size: 0.9rem;
+  color: var(--blue);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: var(--rule) solid transparent;
+  opacity: 0.7;
+}
+.buyerTab:hover {
+  opacity: 1;
+}
+.buyerTab[aria-current="page"] {
+  opacity: 1;
+  font-weight: 700;
+  border-bottom-color: var(--blue);
+}
+.buyerTabsCompany {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  opacity: 0.65;
+  white-space: nowrap;
+}
+.buyerH2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 2.5rem 0 1rem;
+}
+.buyerForm {
+  max-width: 44rem;
+  margin-top: 1.75rem;
+}
+.wbTable .buyerHours {
+  text-align: right;
+  padding-right: 2.5rem;
+}
+.buyerRowAction {
+  text-align: right;
+}
+.buyerPanelAction {
+  padding: 0.9rem 1.25rem;
+  border-top: var(--hairline) solid var(--line-soft);
+}
+.buyerFacts th {
+  width: 12rem;
+  text-align: left;
+  font-weight: 400;
+  opacity: 0.7;
+}
+.formLinkBtn {
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--blue);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.formLinkBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.formBtnGoogle {
+  text-decoration: none;
+  background: transparent;
+  border-color: var(--blue);
+  justify-content: center;
+}
+.formOr {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  opacity: 0.6;
+  margin: 1.1rem 0;
+}
+@media (max-width: 780px) {
+  .buyerTabs {
+    padding: 0 1.25rem;
+  }
+  .buyerTabsCompany {
+    display: none;
+  }
+}

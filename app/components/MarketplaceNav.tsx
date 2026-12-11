@@ -33,13 +33,7 @@ export default async function MarketplaceNav() {
       </a>
       {buyer ? (
         <>
-          {/* The buyer's own footage, which is the reason most of them sign
-              in at all — so it sits in the header rather than behind the
-              account name. */}
-          <Link href="/portal" className="marketNavSellLink">
-            Assignments
-          </Link>
-          <span className="marketNavAccount" title={buyer.email ?? buyer.username ?? undefined}>
+          <span className="marketNavAccount" title={buyer.email}>
             {buyer.name}
           </span>
           <form action={logOutBuyer}>
@@ -54,7 +48,7 @@ export default async function MarketplaceNav() {
             Log in
           </Link>
           <Link href="/signup" className="marketNavSignup">
-            Create an account
+            Request access
           </Link>
         </>
       )}

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import styles from "../components/sample-room/sample-room.module.css";
-import { requireBuyer } from "../../lib/buyer-portal";
-import { listRoomDatasets, type RoomDataset } from "../../lib/sample-room";
-import { fileCount, playback } from "../../lib/sample-room-format";
+import styles from "../../components/sample-room/sample-room.module.css";
+import { requireBuyer } from "../../../lib/buyer-portal";
+import { listRoomDatasets, type RoomDataset } from "../../../lib/sample-room";
+import { cartRefs } from "../../../lib/cart";
+import { fileCount, playback } from "../../../lib/sample-room-format";
 
 export const metadata: Metadata = {
   title: "Sample room",
@@ -20,7 +21,7 @@ function byField(datasets: RoomDataset[]): [string, RoomDataset[]][] {
   return [...fields];
 }
 
-function Row({ d }: { d: RoomDataset }) {
+function Row({ d, inCart }: { d: RoomDataset; inCart: boolean }) {
   const cells = (
     <>
       <span className={styles.mono}>{d.ref}</span>
@@ -28,6 +29,7 @@ function Row({ d }: { d: RoomDataset }) {
         {d.title}
         <span className={styles.tags}>
           <span className={styles.tag}>{d.source}</span>
+          {inCart && <span className={`${styles.tag} ${styles.tagRef}`}>In cart</span>}
         </span>
       </span>
       <span className={styles.mono}>{d.onHand || <span className={styles.dim}>Not stated</span>}</span>
@@ -58,7 +60,8 @@ function Row({ d }: { d: RoomDataset }) {
 
 /** The catalog: every dataset Butter can supply, with a sample one click in. */
 export default async function SampleRoomPage() {
-  await requireBuyer("/sample-room");
+  const buyer = await requireBuyer("/sample-room");
+  const inCart = await cartRefs(buyer.inviteId);
 
   const datasets = await listRoomDatasets();
   const withSamples = datasets.filter((d) => d.files > 0).length;
@@ -93,7 +96,7 @@ export default async function SampleRoomPage() {
                 </div>
                 <ul className={styles.rows}>
                   {rows.map((d) => (
-                    <Row key={d.ref} d={d} />
+                    <Row key={d.ref} d={d} inCart={inCart.has(d.ref)} />
                   ))}
                 </ul>
               </section>

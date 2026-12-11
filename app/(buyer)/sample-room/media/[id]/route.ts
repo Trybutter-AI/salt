@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { verifyBuyerSession } from "../../../../lib/buyer-auth";
-import { getRoomObject } from "../../../../lib/sample-room";
-import { createPresignedDownloadUrl, isStorageConfigured } from "../../../../lib/storage";
+import { verifyBuyerSession } from "../../../../../lib/buyer-auth";
+import { getRoomObject } from "../../../../../lib/sample-room";
+import { createPresignedDownloadUrl, isStorageConfigured } from "../../../../../lib/storage";
 
 /**
  * One sample's file, for a signed-in buyer: a redirect to a bucket link that
@@ -22,7 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const gone = () => new NextResponse(null, { status: 404, headers: NO_STORE });
 
   const buyer = await verifyBuyerSession();
-  if (!buyer || buyer.status !== "approved") return gone();
+  if (!buyer) return gone();
 
   const { id } = await params;
   const file = /^\d{1,15}$/.test(id) ? await getRoomObject(Number(id)) : null;

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireBuyer } from "../../../../lib/buyer-portal";
-import { getBuyerAssignment, type FootageFile } from "../../../../lib/footage";
-import { day, duration, fileSize, moment } from "../../../../lib/format";
+import { requireBuyer } from "../../../../../lib/buyer-portal";
+import { getBuyerAssignment, type FootageFile } from "../../../../../lib/footage";
+import { day, duration, fileSize, moment } from "../../../../../lib/format";
 
 export const metadata: Metadata = {
   title: "Assignment",
@@ -47,7 +47,7 @@ export default async function BuyerAssignmentPage({
   const assignmentId = Number(id);
   const buyer = await requireBuyer(`/portal/assignments/${id}`);
 
-  if (!Number.isInteger(assignmentId)) notFound();
+  if (!Number.isInteger(assignmentId) || buyer.buyerId === null) notFound();
   const assignment = await getBuyerAssignment(buyer.buyerId, assignmentId);
   if (!assignment) notFound();
 

@@ -173,3 +173,31 @@ CREATE TABLE IF NOT EXISTS sample_room_items (
   removed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A buyer's SOWs and licenses: one row for each pairing of a buyer with a
+-- workspace that sells to it. Open until `archived_at` is set. A row with
+-- `parent_contract_id` is an order a workspace passed down to another, and is
+-- never shown to the buyer. `rate_cents_per_hour` is what Butter pays the
+-- workspace, written down here so a test can prove no query reads it.
+CREATE TABLE IF NOT EXISTS contracts (
+  id BIGSERIAL PRIMARY KEY,
+  buyer_id BIGINT NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  org_id BIGINT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  title TEXT,
+  license TEXT NOT NULL DEFAULT 'full' CHECK (license IN ('listing', 'full', 'exclusive', 'assignment')),
+  agreement_url TEXT,
+  signed_on DATE,
+  ends_on DATE,
+  total_hours NUMERIC(10,1),
+  notes TEXT,
+  rate_cents_per_hour INTEGER,
+  parent_contract_id BIGINT REFERENCES contracts(id) ON DELETE CASCADE,
+  archived_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS contract_listings (
+  contract_id BIGINT NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+  listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+  PRIMARY KEY (contract_id, listing_id)
+);

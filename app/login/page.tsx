@@ -3,51 +3,64 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import BuyerLoginForm from "../components/BuyerLoginForm";
 import { verifyBuyerSession } from "../../lib/buyer-auth";
+import { isGoogleAuthConfigured } from "../../lib/auth/google";
 import { localPath, loginUrl } from "../../lib/urls";
 
 export const metadata: Metadata = {
   title: "Buyer log in",
-  description:
-    "Log in to your Butter buyer account. Buyer accounts are issued once an access request is approved.",
+  description: "Log in to your Butter buyer account. Buyer accounts are by invitation.",
   alternates: { canonical: "/login" },
   robots: { index: false },
 };
 
+/** What went wrong on the way back from Google. */
+const GOOGLE_ERRORS: Record<string, string> = {
+  not_invited: "That Google account's email is not invited. Sign in with the work email Butter invited, or request access.",
+  google_email_unverified: "Google has not confirmed that email address. Use the code instead.",
+  google_auth_failed: "Google sign-in did not finish. Try again.",
+};
+
 /**
- * Buyer sign-in: a user id or a work email, plus a password. No Google —
- * buyers arrive through a reviewed access request rather than self-serve
- * social sign-up, so there is nothing for an OAuth provider to shortcut.
+ * Buyer sign-in. Accounts are by invitation: an address on Butter's list
+ * signs in by proving it owns the address, through Google or a code sent to
+ * it. There is no password to set or forget.
  */
 export default async function MarketplaceLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const { next } = await searchParams;
-  const safeNext = localPath(next, "/portal");
+  const { next, error } = await searchParams;
+  const safeNext = localPath(next, "/sample-room");
 
   if (await verifyBuyerSession()) redirect(safeNext);
 
   return (
     <main className="formSection">
-      <div className="formEyebrow">Embodied Data Marketplace</div>
-      <h1 className="formH1">Buyer log in.</h1>
-      <p className="formIntro">
-        Sign in for the footage collected against your assignments, and for
-        pricing and licensing terms across every listing.
-      </p>
+      <h1 className="formH1">Buyer log in</h1>
+
+      {error && GOOGLE_ERRORS[error] && (
+        <p className="formMsg formMsg-error" role="alert">
+          {GOOGLE_ERRORS[error]}
+        </p>
+      )}
+
+      {isGoogleAuthConfigured() && (
+        <>
+          <a href={`/auth/google?next=${encodeURIComponent(safeNext)}`} className="formBtn formBtnGoogle">
+            Continue with Google
+          </a>
+          <p className="formOr">or</p>
+        </>
+      )}
 
       <BuyerLoginForm next={safeNext} />
 
       <p className="formSwitch">
-        Don&apos;t have an account yet?{" "}
-        <Link href="/signup">Request buyer access</Link>
+        Not invited yet? <Link href="/signup">Request access</Link>
       </p>
       <p className="formSwitch">
-        Selling data instead? <a href={loginUrl("/login")}>Provider log in</a>
-      </p>
-      <p className="formSwitch">
-        <Link href="/">← Back to the marketplace</Link>
+        Selling data? <a href={loginUrl("/login")}>Provider log in</a>
       </p>
     </main>
   );

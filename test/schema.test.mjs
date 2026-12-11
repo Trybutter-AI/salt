@@ -84,7 +84,11 @@ test("applies to an empty database", async () => {
   ).map((r) => r.table_name);
 
   assert.deepEqual(tables, [
+    "buyer_cart_items",
+    "buyer_cart_requests",
+    "buyer_delivery_endpoints",
     "buyer_interest",
+    "buyer_invites",
     "buyer_sessions",
     "buyers",
     "schema_migrations",
@@ -194,13 +198,7 @@ test("leaves the app's own queries runnable", async () => {
   `;
   assert.ok(Array.isArray(listings));
 
-  const session = await sql`
-    SELECT b.id AS "buyerId", b.email, b.name, b.company_name AS "companyName", b.status
-    FROM buyer_sessions s
-    JOIN buyers b ON b.id = s.buyer_id
-    WHERE s.token_hash = ${"nonexistent"} AND s.expires_at > now()
-    LIMIT 1
-  `;
+  const session = await buyerSession("nonexistent");
   assert.equal(session.length, 0);
 
   const provider = await sql`
@@ -553,4 +551,151 @@ test("hands out a sample's key only while it is in the room", async () => {
   assert.equal((await roomObject(seeded.waiting)).length, 0, "no file arrived");
   assert.equal((await roomObject(seeded.removed)).length, 0, "taken out of the room");
   assert.equal((await roomObject(seeded.orphan)).length, 0, "its dataset was withdrawn");
+});
+
+/**
+ * The buyer app: invitations, the cart, SOWs and licenses, delivery details.
+ * The queries mirror `lib/buyer-auth.ts`, `lib/cart.ts` and `lib/licenses.ts`.
+ */
+
+/** Mirrors `verifyBuyerSession`. */
+function buyerSession(tokenHash) {
+  return sql`
+    SELECT i.id AS "inviteId", i.email, i.name, i.buyer_id AS "buyerId", b.name AS company
+    FROM buyer_sessions s
+    JOIN buyer_invites i ON i.id = s.invite_id AND i.revoked_at IS NULL
+    LEFT JOIN buyers b ON b.id = i.buyer_id
+    WHERE s.token_hash = ${tokenHash} AND s.expires_at > now()
+    LIMIT 1
+  `;
+}
+
+async function invite(email, buyerId = null) {
+  const [row] = await sql`INSERT INTO buyer_invites (email, buyer_id) VALUES (${email}, ${buyerId}) RETURNING id`;
+  return row.id;
+}
+
+async function openSession(inviteId, tokenHash) {
+  await sql`
+    INSERT INTO buyer_sessions (invite_id, token_hash, expires_at)
+    VALUES (${inviteId}, ${tokenHash}, now() + interval '1 day')
+  `;
+}
+
+test("a session lasts only while its address is invited", async () => {
+  await migrate();
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const withCompany = await invite("ana@memories.test", memories.id);
+  const prospect = await invite("sam@prospect.test");
+  await openSession(withCompany, "hash-ana");
+  await openSession(prospect, "hash-sam");
+
+  const [ana] = await buyerSession("hash-ana");
+  assert.equal(ana.email, "ana@memories.test");
+  assert.equal(ana.company, "Memories.ai");
+
+  const [sam] = await buyerSession("hash-sam");
+  assert.equal(sam.buyerId, null, "invited with no company yet");
+
+  await sql`UPDATE buyer_invites SET revoked_at = now() WHERE id = ${prospect}`;
+  assert.equal((await buyerSession("hash-sam")).length, 0, "taken off the list, the session stops at once");
+
+  /* A session from the password days has no invite and opens nothing. */
+  await sql`
+    INSERT INTO buyer_sessions (buyer_id, token_hash, expires_at)
+    VALUES (${memories.id}, 'hash-old', now() + interval '1 day')
+  `;
+  assert.equal((await buyerSession("hash-old")).length, 0);
+});
+
+test("refuses a second invite for the same address in another case", async () => {
+  await migrate();
+  await invite("ana@memories.test");
+  await assert.rejects(invite("Ana@Memories.test"), /duplicate key/);
+});
+
+test("keeps a cart per person and lists only datasets still in the catalog", async () => {
+  await migrate();
+  await seedRoom();
+  const ana = await invite("ana@memories.test");
+  const sam = await invite("sam@prospect.test");
+
+  /* Mirrors `addToCart`: only a ref the catalog has, and once. */
+  const add = (inviteId, ref) => sql`
+    INSERT INTO buyer_cart_items (invite_id, dataset_ref)
+    SELECT ${inviteId}, d.ref FROM sample_room_datasets d WHERE d.ref = ${ref} AND d.removed_at IS NULL
+    ON CONFLICT DO NOTHING
+  `;
+  /* Mirrors `listCart`. */
+  const cart = (inviteId) => sql`
+    SELECT d.ref, d.title, d.field, d.geography, d.format, c.added_at AS "addedAt"
+    FROM buyer_cart_items c
+    JOIN sample_room_datasets d ON d.ref = c.dataset_ref AND d.removed_at IS NULL
+    WHERE c.invite_id = ${inviteId}
+    ORDER BY c.added_at, d.ref
+  `;
+
+  await add(ana, "BTR-001");
+  await add(ana, "BTR-001");
+  await add(ana, "BTR-002");
+  await add(ana, "BTR-003");
+  await add(ana, "NOPE-1");
+  await add(sam, "BTR-004");
+
+  assert.deepEqual((await cart(ana)).map((l) => l.ref), ["BTR-001", "BTR-002"], "no withdrawn or unknown dataset, none twice");
+  assert.deepEqual((await cart(sam)).map((l) => l.ref), ["BTR-004"], "another person's cart is their own");
+
+  await sql`UPDATE sample_room_datasets SET removed_at = now() WHERE ref = 'BTR-002'`;
+  assert.deepEqual((await cart(ana)).map((l) => l.ref), ["BTR-001"], "a dataset that left the catalog leaves the cart");
+});
+
+test("lists a buyer's open SOWs and licenses, and nothing passed down or archived", async () => {
+  await migrate();
+  await createExternalTables();
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const [other] = await sql`
+    INSERT INTO buyers (username, password_hash, name, status) VALUES ('other_lab', 'x', 'Other Lab', 'approved') RETURNING id
+  `;
+  const [org] = await sql`INSERT INTO organizations (name) VALUES ('Crew') RETURNING id`;
+  const contract = (buyerId, title, extra = {}) => sql`
+    INSERT INTO contracts ${sql({ buyer_id: buyerId, org_id: org.id, title, license: "assignment", ...extra })} RETURNING id
+  `;
+  const [open] = await contract(memories.id, "Kitchen work", {
+    signed_on: "2026-11-01", total_hours: 120.5, agreement_url: "https://example.test/sow.pdf", rate_cents_per_hour: 500,
+  });
+  await contract(memories.id, "Passed down", { parent_contract_id: open.id });
+  await contract(memories.id, "Finished", { archived_at: new Date() });
+  await contract(other.id, "Theirs");
+
+  /* Mirrors `listBuyerLicenses`. */
+  const rows = await sql`
+    SELECT c.id, c.title, c.license AS kind,
+           to_char(c.signed_on, 'YYYY-MM-DD') AS "signedOn",
+           to_char(c.ends_on, 'YYYY-MM-DD') AS "endsOn",
+           c.total_hours AS "totalHours", c.agreement_url AS "agreementUrl",
+           COALESCE(
+             (SELECT array_agg(l.title ORDER BY l.title)
+              FROM contract_listings cl JOIN listings l ON l.id = cl.listing_id
+              WHERE cl.contract_id = c.id),
+             '{}'
+           ) AS listings
+    FROM contracts c
+    WHERE c.buyer_id = ${memories.id} AND c.archived_at IS NULL AND c.parent_contract_id IS NULL
+    ORDER BY c.signed_on DESC NULLS LAST, c.id DESC
+  `;
+
+  assert.deepEqual(rows.map((r) => r.title), ["Kitchen work"]);
+  assert.equal(rows[0].signedOn, "2026-11-01");
+  assert.equal(Number(rows[0].totalHours), 120.5);
+  assert.deepEqual(rows[0].listings, []);
+  assert.ok(!("rate_cents_per_hour" in rows[0]), "what Butter pays the workspace is not the buyer's to see");
+});
+
+/**
+ * No page may read what Butter pays a workspace, or a workspace's notes.
+ */
+test("the buyer app reads no seller-side money or notes", async () => {
+  const source = await readFile(path.join(ROOT, "lib", "licenses.ts"), "utf8");
+  const queries = source.slice(source.indexOf("export async function listBuyerLicenses"));
+  assert.doesNotMatch(queries, /rate_cents_per_hour|c\.notes|org_id|wallet/);
 });

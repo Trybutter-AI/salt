@@ -4,40 +4,47 @@ import { cookies } from "next/headers";
 import { sql } from "./db";
 import { generateSessionToken, hashToken } from "./auth/tokens";
 import { BUYER_COOKIE } from "./auth/cookies";
-import type { BuyerType } from "./auth/kyb";
 
 export { BUYER_COOKIE };
 
-export type BuyerStatus = "pending" | "approved" | "rejected" | "suspended";
-
+/**
+ * Who is signed in to the buyer app.
+ *
+ * A buyer account is an invitation: a work email on the list Butter keeps.
+ * The person proves they own that address, through Google or a code sent to
+ * it, and that is the whole sign-in. There are no passwords.
+ *
+ * `buyerId` is the company the person was invited from, a row the seller app
+ * shares, and is null for someone invited before they have any business with
+ * Butter. Their SOWs, licenses and delivery details belong to the company;
+ * their cart belongs to them.
+ */
 export type BuyerSession = {
-  buyerId: number;
-  /* Null on an account that signs in with a user id instead. A lab's account
-     is held by whoever is on the data team that week, so the id is handed
-     over with the role and there is no one person's address behind it. */
-  email: string | null;
-  username: string | null;
+  inviteId: number;
+  email: string;
+  /** What to call them: the name on the invite, or the address. */
   name: string;
-  /* Null until it is derived from the work email domain — signup no longer
-     asks for either of these. */
-  companyName: string | null;
-  status: BuyerStatus;
+  buyerId: number | null;
+  company: string | null;
 };
 
-export type BuyerRecord = BuyerSession & {
-  /* Null on a company row the seller app created that has never been given a
-     login. `verifyPassword` refuses a null, so such a row cannot be signed
-     in to — it is a buyer Butter sells to, not yet an account. */
-  passwordHash: string | null;
-  buyerType: BuyerType | null;
-};
+export type BuyerInvite = Omit<BuyerSession, "name"> & { name: string | null };
 
 const SESSION_DAYS = 30;
 
+type SessionRow = { inviteId: string; email: string; name: string | null; buyerId: string | null; company: string | null };
+
+const toSession = (row: SessionRow): BuyerSession => ({
+  inviteId: Number(row.inviteId),
+  email: row.email,
+  name: row.name?.trim() || row.email,
+  buyerId: row.buyerId === null ? null : Number(row.buyerId),
+  company: row.company,
+});
+
 /**
- * Unlike the seller session — which this app only ever reads, because it is
- * minted on app.trybutter.ai — the buyer session is created, read and
- * destroyed here. This is the only origin buyers sign in on.
+ * The session behind the cookie, or null. The invite list is checked on
+ * every read, so taking an address off it ends its sessions at once.
  */
 export const verifyBuyerSession = cache(async (): Promise<BuyerSession | null> => {
   if (!sql) return null;
@@ -46,59 +53,45 @@ export const verifyBuyerSession = cache(async (): Promise<BuyerSession | null> =
   const token = cookieStore.get(BUYER_COOKIE)?.value;
   if (!token) return null;
 
-  const rows = await sql<(Omit<BuyerSession, "buyerId"> & { buyerId: string })[]>`
-    SELECT b.id AS "buyerId", b.email, b.username, b.name,
-           b.company_name AS "companyName", b.status
+  const rows = await sql<SessionRow[]>`
+    SELECT i.id AS "inviteId", i.email, i.name, i.buyer_id AS "buyerId", b.name AS company
     FROM buyer_sessions s
-    JOIN buyers b ON b.id = s.buyer_id
+    JOIN buyer_invites i ON i.id = s.invite_id AND i.revoked_at IS NULL
+    LEFT JOIN buyers b ON b.id = i.buyer_id
     WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now()
     LIMIT 1
   `;
-
-  const row = rows[0];
-  return row ? { ...row, buyerId: Number(row.buyerId) } : null;
+  return rows[0] ? toSession(rows[0]) : null;
 });
 
-/**
- * The account behind what was typed in the one sign-in field, which is either
- * a user id or an email. Both are matched case-insensitively and both have a
- * unique index on `lower(...)`, so this can return at most one row either way.
- *
- * One field rather than two, because asking which kind of credential someone
- * holds is a question they should not have to answer about their own login.
- */
-export async function findBuyerByLogin(identifier: string): Promise<BuyerRecord | null> {
+/** The standing invite for an address, or null. Matched without regard to case. */
+export async function findInvite(email: string): Promise<BuyerSession | null> {
   if (!sql) return null;
-
-  const typed = identifier.trim().toLowerCase();
+  const typed = email.trim().toLowerCase();
   if (!typed) return null;
 
-  /* `id` is a BIGINT, which this driver hands back as a string. The type says
-     number and callers do arithmetic on it, so it is converted here rather
-     than left to whichever caller notices. */
-  const rows = await sql<(Omit<BuyerRecord, "buyerId"> & { buyerId: string })[]>`
-    SELECT id AS "buyerId", email, username, name, company_name AS "companyName",
-           status, password_hash AS "passwordHash", buyer_type AS "buyerType"
-    FROM buyers
-    WHERE lower(email) = ${typed} OR lower(username) = ${typed}
+  const rows = await sql<SessionRow[]>`
+    SELECT i.id AS "inviteId", i.email, i.name, i.buyer_id AS "buyerId", b.name AS company
+    FROM buyer_invites i
+    LEFT JOIN buyers b ON b.id = i.buyer_id
+    WHERE lower(i.email) = ${typed} AND i.revoked_at IS NULL
     LIMIT 1
   `;
-  const row = rows[0];
-  return row ? { ...row, buyerId: Number(row.buyerId) } : null;
+  return rows[0] ? toSession(rows[0]) : null;
 }
 
-/** Mints a session row and sets the cookie. Caller must have authenticated. */
-export async function startBuyerSession(buyerId: number): Promise<void> {
+/** Mints a session row and sets the cookie. The caller has checked the address is the person's. */
+export async function startBuyerSession(invite: Pick<BuyerSession, "inviteId" | "buyerId">): Promise<void> {
   if (!sql) throw new Error("startBuyerSession called without a database");
 
   const token = generateSessionToken();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
 
   await sql`
-    INSERT INTO buyer_sessions (buyer_id, token_hash, expires_at)
-    VALUES (${buyerId}, ${hashToken(token)}, ${expiresAt})
+    INSERT INTO buyer_sessions (invite_id, buyer_id, token_hash, expires_at)
+    VALUES (${invite.inviteId}, ${invite.buyerId}, ${hashToken(token)}, ${expiresAt})
   `;
-  await sql`UPDATE buyers SET last_login_at = now() WHERE id = ${buyerId}`;
+  await sql`UPDATE buyer_invites SET last_login_at = now() WHERE id = ${invite.inviteId}`;
 
   const cookieStore = await cookies();
   cookieStore.set(BUYER_COOKIE, token, {

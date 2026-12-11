@@ -176,6 +176,31 @@ a.row:focus-visible {
   margin: 1.1rem 0 0;
   opacity: 0.8;
 }
+.cart {
+  display: flex;
+  align-items: baseline;
+  gap: 1.1rem;
+  margin: 1.4rem 0 0;
+  font-size: 0.9rem;
+}
+.add {
+  font: inherit;
+  font-weight: 700;
+  color: var(--blue);
+  background: var(--yellow);
+  border: var(--rule) solid var(--yellow);
+  padding: 0.6rem 1.1rem;
+  cursor: pointer;
+}
+.add:hover {
+  background: transparent;
+  border-color: var(--blue);
+}
+.add:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
 .facts {
   display: flex;
   flex-wrap: wrap;

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { verifyBuyerSession } from "../../../../lib/buyer-auth";
-import { getBuyerFootageObject } from "../../../../lib/footage";
-import { createPresignedDownloadUrl, isStorageConfigured } from "../../../../lib/storage";
+import { verifyBuyerSession } from "../../../../../lib/buyer-auth";
+import { getBuyerFootageObject } from "../../../../../lib/footage";
+import { createPresignedDownloadUrl, isStorageConfigured } from "../../../../../lib/storage";
 
 /**
  * One footage file, for the buyer it was collected for.
@@ -32,7 +32,7 @@ export async function GET(
   { params }: { params: Promise<{ fileId: string }> }
 ) {
   const buyer = await verifyBuyerSession();
-  if (!buyer || buyer.status !== "approved") {
+  if (!buyer || buyer.buyerId === null) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401, headers: NO_STORE });
   }
 

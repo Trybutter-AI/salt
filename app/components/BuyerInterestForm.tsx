@@ -3,7 +3,6 @@
 import { useActionState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { submitBuyerInterest, type BuyerInterestFormState } from "../actions/buyer";
-import { MIN_PASSWORD_LENGTH } from "../../lib/auth/password-rules";
 
 const initialState: BuyerInterestFormState = { status: "idle" };
 
@@ -63,47 +62,6 @@ export default function BuyerInterestForm() {
         {fieldErr.email && (
           <span className="formFieldErr" role="alert">
             {fieldErr.email}
-          </span>
-        )}
-      </label>
-
-      <label className="formField">
-        <span className="formLabel">
-          Password <span className="formReq">*</span>
-        </span>
-        <input
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={MIN_PASSWORD_LENGTH}
-          className="formInput"
-          aria-invalid={Boolean(fieldErr.password) || undefined}
-        />
-        {fieldErr.password ? (
-          <span className="formFieldErr" role="alert">
-            {fieldErr.password}
-          </span>
-        ) : (
-          <span className="formHint">At least {MIN_PASSWORD_LENGTH} characters.</span>
-        )}
-      </label>
-
-      <label className="formField">
-        <span className="formLabel">
-          Confirm password <span className="formReq">*</span>
-        </span>
-        <input
-          name="confirmPassword"
-          type="password"
-          autoComplete="new-password"
-          required
-          className="formInput"
-          aria-invalid={Boolean(fieldErr.confirmPassword) || undefined}
-        />
-        {fieldErr.confirmPassword && (
-          <span className="formFieldErr" role="alert">
-            {fieldErr.confirmPassword}
           </span>
         )}
       </label>

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireBuyer } from "../../lib/buyer-portal";
-import { listBuyerAssignments } from "../../lib/footage";
-import { day, duration, fileSize } from "../../lib/format";
+import { requireBuyer } from "../../../lib/buyer-portal";
+import { listBuyerAssignments } from "../../../lib/footage";
+import { day, duration, fileSize } from "../../../lib/format";
 
 export const metadata: Metadata = {
   title: "Assignments",
@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function BuyerPortalPage() {
   const buyer = await requireBuyer("/portal");
-  const assignments = await listBuyerAssignments(buyer.buyerId);
+  const assignments = buyer.buyerId === null ? [] : await listBuyerAssignments(buyer.buyerId);
 
   const episodes = assignments.reduce((sum, a) => sum + a.episodes, 0);
   const seconds = assignments.reduce((sum, a) => sum + a.durationSeconds, 0);
@@ -28,19 +28,12 @@ export default async function BuyerPortalPage() {
   return (
     <main className="wbSection">
       <div className="wbHeader">
-        <div>
-          <div className="wbEyebrow">{buyer.name}</div>
-          <h1 className="wbH1">Assignments</h1>
-        </div>
-        <Link href="/" className="wbGhostBtn">
-          Browse listings
-        </Link>
+        <h1 className="wbH1">Assignments</h1>
       </div>
 
       {assignments.length === 0 ? (
         <p className="wbEmpty">
-          Nothing is being collected for you yet. Your Butter contact sets up an
-          assignment, and the footage shows here as it is recorded.
+          Nothing is being collected for you yet.
         </p>
       ) : (
         <>
