@@ -42,8 +42,13 @@ Butter changes the list through `POST /api/admin/buyer-invites` with
 
     { "invite": "ana@acme.com", "company": "Acme Robotics", "name": "Ana Diaz" }
     { "revoke": "ana@acme.com" }
+    { "save": { "company": "Acme Robotics", "field": "health" } }
 
 `company` is a buyer as Butter App names it, and is left out for a prospect.
+`save` puts datasets in a buyer's Sample room for them: every dataset whose
+field contains the word, for each person invited at the company. `email` in
+place of `company` is one person, and `refs` in place of `field` is a list of
+datasets. It answers who got what, and saving twice changes nothing.
 `GET` lists who is invited and the carts buyers have sent.
 
 Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, with

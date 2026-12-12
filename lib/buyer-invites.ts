@@ -104,3 +104,49 @@ export async function listCartRequests(): Promise<CartRequestRecord[]> {
   `;
   return rows.map((r) => ({ ...r, id: Number(r.id) }));
 }
+
+export type SavedFor = { people: string[]; datasets: string[] };
+
+/**
+ * Puts datasets in a buyer's Sample room for them, so they are there when
+ * the buyer logs in. `to` is one invited address or a company's name, and a
+ * company means every invited person at it, since a Sample room belongs to
+ * a person. The datasets are those whose field contains `field` ("health"
+ * finds "Healthcare"), or the refs listed. Saving one twice changes nothing,
+ * and the buyer can take any of them out again.
+ */
+export async function saveForBuyer(input: { email?: unknown; company?: unknown; field?: unknown; refs?: unknown }): Promise<SavedFor> {
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const company = typeof input.company === "string" ? input.company.trim().toLowerCase() : "";
+  const field = typeof input.field === "string" ? input.field.trim() : "";
+  const refs = Array.isArray(input.refs) ? input.refs.filter((r): r is string => typeof r === "string").map((r) => r.trim().toUpperCase()) : [];
+  if (!email === !company) throw new InviteError("Send email or company, one of them.");
+  if (!field === (refs.length === 0)) throw new InviteError("Send field or refs, one of them.");
+
+  const people = await db()<{ id: string; email: string }[]>`
+    SELECT i.id, i.email
+    FROM buyer_invites i
+    LEFT JOIN buyers b ON b.id = i.buyer_id
+    WHERE i.revoked_at IS NULL
+      AND ${email ? db()`lower(i.email) = ${email}` : db()`lower(b.name) = ${company}`}
+    ORDER BY i.id
+  `;
+  if (people.length === 0) throw new InviteError(email ? "That address is not invited." : "Nobody at that company is invited.");
+
+  const datasets = await db()<{ ref: string }[]>`
+    SELECT d.ref FROM sample_room_datasets d
+    WHERE d.removed_at IS NULL
+      AND ${field ? db()`d.field ILIKE ${`%${field.replace(/[%_\\]/g, "\\$&")}%`}` : db()`d.ref IN ${db()(refs)}`}
+    ORDER BY d.position, d.ref
+  `;
+  if (datasets.length === 0) throw new InviteError("No dataset in the catalog matches.");
+
+  for (const person of people) {
+    await db()`
+      INSERT INTO buyer_cart_items (invite_id, dataset_ref)
+      SELECT ${person.id}, ref FROM unnest(${datasets.map((d) => d.ref)}::text[]) AS ref
+      ON CONFLICT DO NOTHING
+    `;
+  }
+  return { people: people.map((p) => p.email), datasets: datasets.map((d) => d.ref) };
+}
