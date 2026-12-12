@@ -11,13 +11,11 @@ export const dynamic = "force-dynamic";
 export default async function AddPersonPage() {
   const buyer = await requireBuyer("/people/add");
   const roles = buyer.buyerId === null ? [] : rolesToGive(buyer.role);
-  if (roles.length === 0) redirect("/people");
+  if (roles.length === 0) redirect("/settings");
 
   return (
-    <main className="wbSection">
-      <div className="wbHeader">
-        <h1 className="wbH1">Add a person</h1>
-      </div>
+    <main className="buyerPage">
+      <h2 className="buyerH2 buyerH2First">Add a person</h2>
       <AddPersonForm roles={roles} domain={buyer.email.slice(buyer.email.lastIndexOf("@") + 1)} />
     </main>
   );

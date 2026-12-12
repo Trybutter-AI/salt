@@ -113,7 +113,6 @@ const ON_REQUEST: Business[] = [
 /* The new places sit in the second row, where they are seen. */
 export const BUSINESSES: Business[] = [...RECORDED.slice(0, 3), ...ON_REQUEST, ...RECORDED.slice(3)];
 
-const sum = (of: (b: Business) => number) => Math.floor(RECORDED.reduce((n, b) => n + of(b), 0));
 
 /* What the cameras can record, not what has been uploaded: 64 cameras at
    2.5 hours a day over 20 days is 3,200 hours. */
@@ -122,8 +121,6 @@ const MONTHLY_CAPACITY = "3,000+";
 export const TOTALS = [
   { value: MONTHLY_CAPACITY, label: "Hours a month capacity" },
   { value: String(RECORDED.length), label: "Businesses recording" },
-  { value: String(new Set(RECORDED.flatMap((x) => x.tasks)).size), label: "Tasks" },
-  { value: sum((x) => x.episodes).toLocaleString("en-US"), label: "Episodes recorded" },
 ];
 
 const inWords = new Intl.ListFormat("en-GB", { type: "conjunction" });

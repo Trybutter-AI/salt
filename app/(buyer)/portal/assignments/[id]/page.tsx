@@ -28,7 +28,7 @@ const CONSENT_NOTE: Record<string, string> = {
 };
 
 function Player({ file }: { file: FootageFile }) {
-  const src = `/portal/footage/${file.id}`;
+  const src = `/samples/footage/${file.id}`;
   const isAudio = (file.contentType ?? "").startsWith("audio/");
 
   return isAudio ? (
@@ -229,7 +229,7 @@ export default async function BuyerAssignmentPage({
                     <td className="wbNum">{fileSize(file.sizeBytes)}</td>
                     <td className="wbNum">
                       {file.scanStatus === "clean" ? (
-                        <a className="portalRowLink" href={`/portal/footage/${file.id}?download=1`}>
+                        <a className="portalRowLink" href={`/samples/footage/${file.id}?download=1`}>
                           Download
                         </a>
                       ) : (

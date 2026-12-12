@@ -144,6 +144,53 @@ export async function listCartRequests(): Promise<CartRequestRecord[]> {
   return rows.map((r) => ({ ...r, id: Number(r.id) }));
 }
 
+export type SavedFor = { company: string | null; datasets: string[] };
+
+/**
+ * Butter puts datasets in a buyer's Sample room for them, so they are there
+ * when the buyer logs in. `company` names the account; `email` names one of
+ * its members instead, or a person with no account, whose own room it then
+ * is. The datasets are those whose field contains `field` ("health" finds
+ * "Healthcare"), or the refs listed. Saving one twice changes nothing, and
+ * the buyer can take any of them out again.
+ */
+export async function saveForBuyer(input: { email?: unknown; company?: unknown; field?: unknown; refs?: unknown }): Promise<SavedFor> {
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  const company = typeof input.company === "string" ? input.company.trim().toLowerCase() : "";
+  const field = typeof input.field === "string" ? input.field.trim() : "";
+  const refs = Array.isArray(input.refs) ? input.refs.filter((r): r is string => typeof r === "string").map((r) => r.trim().toUpperCase()) : [];
+  if (!email === !company) throw new MemberError("Send email or company, one of them.");
+  if (!field === (refs.length === 0)) throw new MemberError("Send field or refs, one of them.");
+
+  /* A line keeps the member behind it. For a company that is its first
+     owner, or failing one whoever has been on the account longest. */
+  const [holder] = await db()<{ memberId: string; buyerId: string | null; company: string | null }[]>`
+    SELECT m.id AS "memberId", m.buyer_id AS "buyerId", b.name AS company
+    FROM buyer_members m
+    LEFT JOIN buyers b ON b.id = m.buyer_id
+    WHERE m.revoked_at IS NULL
+      AND ${email ? db()`lower(m.email) = ${email}` : db()`lower(b.name) = ${company}`}
+    ORDER BY array_position(ARRAY['owner', 'admin', 'member'], m.role), m.invited_at, m.id
+    LIMIT 1
+  `;
+  if (!holder) throw new MemberError(email ? "That address is not a member." : "Nobody is on an account with that name.");
+
+  const datasets = await db()<{ ref: string }[]>`
+    SELECT d.ref FROM sample_room_datasets d
+    WHERE d.removed_at IS NULL
+      AND ${field ? db()`d.field ILIKE ${`%${field.replace(/[%_\\]/g, "\\$&")}%`}` : db()`d.ref IN ${db()(refs)}`}
+    ORDER BY d.position, d.ref
+  `;
+  if (datasets.length === 0) throw new MemberError("No dataset in the catalog matches.");
+
+  await db()`
+    INSERT INTO buyer_cart_items (member_id, buyer_id, dataset_ref)
+    SELECT ${holder.memberId}, ${holder.buyerId}, ref FROM unnest(${datasets.map((d) => d.ref)}::text[]) AS ref
+    ON CONFLICT DO NOTHING
+  `;
+  return { company: holder.company, datasets: datasets.map((d) => d.ref) };
+}
+
 /* What an account's own people do. Every query is held to the actor's
    account, so an id from another account matches nothing. */
 

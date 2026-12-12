@@ -33,18 +33,17 @@ export default async function DeliveryPage() {
         ];
 
   return (
-    <main className="wbSection">
-      <div className="wbHeader">
-        <h1 className="wbH1">Delivery</h1>
-      </div>
+    <main className="buyerPage">
+      {/* The sidebar names the page; this is for screen readers. */}
+      <h1 className="wbSrOnly">Delivery</h1>
 
       {buyer.buyerId === null ? (
         <p className="wbEmpty">Delivery opens with your first SOW or license.</p>
       ) : (
         <>
           {saved && (
-            <div className="wbPanel">
-              <table className="wbTable buyerFacts">
+            <>
+              <table className="wbTable buyerList buyerFacts">
                 <tbody>
                   <tr>
                     <th scope="row">Destination</th>
@@ -74,7 +73,7 @@ export default async function DeliveryPage() {
                   </button>
                 </form>
               )}
-            </div>
+            </>
           )}
 
           {!manages ? (

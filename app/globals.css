@@ -5940,6 +5940,11 @@ button.navLogoutBtn {
   opacity: 0.6;
   margin: -0.75rem 0 0.5rem;
 }
+/* A note that opens a form, with no field before it: the pull-up above
+   would draw it into the heading. */
+.formGrid > .formHint:not(.formField ~ .formHint) {
+  margin: 0.9rem 0 0;
+}
 /* Under an input, inside its field: the pull-up above is for a note that
    follows a whole field, and here it would draw the note over the box. */
 .formField > .formHint {
@@ -9171,36 +9176,175 @@ body[data-wb-rail="collapsed"] .workbench {
 /* ── The buyer app ──
    One row of tabs under the header, on the same gutter as the pages below
    it, and the few form pieces the workbench vocabulary does not carry. */
-.buyerTabs {
+/* The buyer app: sections down the left, the page beside them, one rule between. */
+.buyerShell {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  min-height: calc(100vh - 4.6rem);
+  background: var(--surface);
+}
+.buyerSide {
+  border-right: var(--hairline) solid var(--line);
+}
+.buyerSideList {
+  position: sticky;
+  top: 4.6rem;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 0;
+}
+.buyerSideLink {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.5rem;
-  padding: 0 2.5rem;
-  border-bottom: var(--hairline) solid var(--line);
-  background: var(--surface);
-}
-.buyerTabsList {
-  display: flex;
-  gap: 1.75rem;
-  overflow-x: auto;
-}
-.buyerTab {
-  padding: 0.95rem 0 0.8rem;
-  font-size: 0.9rem;
+  gap: 0.75rem;
+  padding: 0.6rem 1.5rem 0.6rem calc(1.5rem - var(--rule));
+  font-size: 0.92rem;
   color: var(--blue);
   text-decoration: none;
   white-space: nowrap;
-  border-bottom: var(--rule) solid transparent;
+  border-left: var(--rule) solid transparent;
   opacity: 0.7;
 }
-.buyerTab:hover {
+.buyerSideLink:hover {
   opacity: 1;
 }
-.buyerTab[aria-current="page"] {
+.buyerSideLink[aria-current="page"] {
   opacity: 1;
   font-weight: 700;
-  border-bottom-color: var(--blue);
+  border-left-color: var(--blue);
+}
+.buyerSideCount {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+}
+.buyerMain {
+  min-width: 0;
+}
+/* One design for every buyer page: the same gutter and width, ruled tables
+   with no box around them, one yellow button, one text button, one input. */
+.buyerPage {
+  max-width: 68rem;
+  padding: 2rem 2.5rem 4rem;
+  color: var(--blue);
+}
+.buyerPage > :first-child,
+.buyerPage > .wbSrOnly + * {
+  margin-top: 0;
+}
+.buyerList {
+  margin: 0 0 1.75rem;
+}
+.buyerList td:last-child,
+.buyerList th:last-child {
+  padding-right: 0;
+}
+.buyerPage .wbEmpty {
+  margin: 0 0 1.75rem;
+}
+.buyerPage a:not([class]) {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+/* The main action of a page or form: a yellow button. */
+.buyerBtn {
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--blue);
+  background: var(--yellow);
+  border: var(--rule) solid var(--yellow);
+  padding: 0.55rem 1.1rem;
+  cursor: pointer;
+  white-space: nowrap;
+  /* Also worn by a link that leads to a form, such as Add. */
+  display: inline-block;
+  text-decoration: none;
+}
+.buyerBtn:hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--blue);
+}
+.buyerBtn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.buyerBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* An action set inline, in a table row or beside other content (Save,
+   Remove, Pay, Clear, Delete): underlined text that fills in as a light
+   yellow block under the pointer or the keyboard. The padding is always
+   there, so nothing moves when it does. */
+.buyerPage .formLinkBtn {
+  padding: 0.35rem 0.6rem;
+  white-space: nowrap;
+  transition: background-color 0.12s ease;
+}
+.buyerPage .formLinkBtn:hover:not(:disabled),
+.buyerPage .formLinkBtn:focus-visible {
+  background: rgba(250, 224, 156, 0.6);
+  text-decoration: none;
+}
+.buyerPage .formLinkBtn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* The chat: the conversation, then the box held at the bottom. */
+.buyerChat {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 4.6rem);
+  padding-bottom: 1.5rem;
+}
+.buyerChatTurns {
+  flex: 1;
+}
+.buyerChatAsked {
+  width: fit-content;
+  max-width: 40rem;
+  margin: 0 0 1.25rem auto;
+  padding: 0.6rem 0.9rem;
+  background: var(--butter-yellow-soft);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.buyerChatAnswered > p {
+  max-width: 40rem;
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.buyerChatBox {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1rem 0 0.5rem;
+  background: var(--surface);
+}
+/* Clear sits at the top right, away from Send. */
+.buyerChatClear {
+  text-align: right;
+  margin: 0 0 1rem;
+}
+.buyerH2.buyerH2First {
+  margin-top: 0;
+}
+.buyerH3 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin: 1.75rem 0 0.75rem;
+}
+.buyerNotice {
+  font-size: 0.9rem;
+  color: var(--butter-red-dark);
+  margin: 0 0 1.5rem;
 }
 .buyerH2 {
   font-size: 1.05rem;
@@ -9210,14 +9354,51 @@ body[data-wb-rail="collapsed"] .workbench {
 }
 .buyerForm {
   max-width: 44rem;
-  margin-top: 1.75rem;
+  margin: 0 0 1.75rem;
 }
-.wbTable .buyerHours {
+.buyerForm .formFooter {
+  margin-top: 0;
+}
+.wbTable th.buyerHours,
+.wbTable td.buyerHours {
   text-align: right;
-  padding-right: 2.5rem;
+  /* Over .wbNum, which takes the padding off for a number in the last column. */
+  padding-right: 2.5rem !important;
+  white-space: nowrap;
 }
+/* A row's action cell. The button's hit area is stretched over the whole
+   cell, and the cell itself turns yellow, so the block is as tall as the
+   row whatever the row holds. */
 .buyerRowAction {
-  text-align: right;
+  position: relative;
+  text-align: center;
+  white-space: nowrap;
+}
+.wbTable td.buyerRowAction,
+.buyerList td.buyerRowAction:last-child {
+  padding: 0 0.9rem !important;
+}
+.buyerRowAction .formLinkBtn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.buyerRowAction:has(.formLinkBtn:hover:not(:disabled)),
+.buyerRowAction:has(.formLinkBtn:focus-visible) {
+  background: rgba(250, 224, 156, 0.6);
+}
+.buyerPage .buyerRowAction .formLinkBtn,
+.buyerPage .buyerRowAction .formLinkBtn:hover,
+.buyerPage .buyerRowAction .formLinkBtn:focus-visible {
+  padding: 0;
+  background: none;
+}
+.buyerRowAction:has(.formLinkBtn:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.buyerPage .buyerRowAction .formLinkBtn:focus-visible {
+  outline: none;
 }
 .buyerRoleForm {
   display: flex;
@@ -9230,8 +9411,7 @@ body[data-wb-rail="collapsed"] .workbench {
   padding-bottom: 0.3rem;
 }
 .buyerPanelAction {
-  padding: 0.9rem 1.25rem;
-  border-top: var(--hairline) solid var(--line-soft);
+  margin: -0.75rem 0 1.75rem;
 }
 .buyerFacts th {
   width: 12rem;
@@ -9254,8 +9434,28 @@ body[data-wb-rail="collapsed"] .workbench {
   opacity: 0.6;
   cursor: default;
 }
+/* Narrow: the sections become one row across the top. */
 @media (max-width: 780px) {
-  .buyerTabs {
+  .buyerShell {
+    display: block;
+  }
+  .buyerSide {
+    border-right: 0;
+    border-bottom: var(--hairline) solid var(--line);
+  }
+  .buyerSideList {
+    position: static;
+    flex-direction: row;
+    gap: 1.5rem;
     padding: 0 1.25rem;
+    overflow-x: auto;
+  }
+  .buyerSideLink {
+    padding: 0.95rem 0 0.8rem;
+    border-left: 0;
+    border-bottom: var(--rule) solid transparent;
+  }
+  .buyerSideLink[aria-current="page"] {
+    border-bottom-color: var(--blue);
   }
 }

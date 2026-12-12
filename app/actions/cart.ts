@@ -9,8 +9,8 @@ import { captureServerEvent } from "../../lib/posthog-server";
    The cart is the account's, so any member of it fills, empties and sends the same one. */
 
 function refresh() {
-  revalidatePath("/samples", "layout");
-  revalidatePath("/cart");
+  /* The sidebar counts what is saved, and it is on every buyer page. */
+  revalidatePath("/", "layout");
 }
 
 export async function addToCartAction(formData: FormData): Promise<void> {
@@ -31,9 +31,9 @@ export type SendCartState = { status: "idle" | "sent" | "error"; message?: strin
 
 export async function sendCartAction(_prev: SendCartState, formData: FormData): Promise<SendCartState> {
   const buyer = await verifyBuyerSession();
-  if (!buyer) return { status: "error", message: "Log in again to send your cart." };
+  if (!buyer) return { status: "error", message: "Log in again to send." };
   const sent = await sendCart(buyer, formData.get("note")?.toString() ?? "");
-  if (!sent) return { status: "error", message: "Your cart is empty." };
+  if (!sent) return { status: "error", message: "Nothing saved." };
   await captureServerEvent(`buyer:${buyer.email}`, "buyer_cart_sent", {});
   refresh();
   return { status: "sent" };

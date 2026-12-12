@@ -1,21 +1,9 @@
-import { timingSafeEqual } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
-import { MemberError, addMember, listCartRequests, listMembers, removeMember } from "../../../../lib/buyer-members";
+import type { NextRequest } from "next/server";
+import { json, refusal } from "../../../../lib/admin-token";
+import { MemberError, addMember, listCartRequests, listMembers, removeMember, saveForBuyer } from "../../../../lib/buyer-members";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const NO_STORE = { "Cache-Control": "no-store" } as const;
-const json = (body: object, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
-
-/** ADMIN_TOKEN as a bearer, compared in constant time. With none set the route is off. */
-function refusal(req: NextRequest): NextResponse | null {
-  const token = process.env.ADMIN_TOKEN;
-  if (!token) return json({ error: "Endpoint disabled. Set ADMIN_TOKEN to enable." }, 503);
-  const given = Buffer.from(req.headers.get("authorization")?.match(/^bearer\s+(.+)$/i)?.[1] ?? "", "utf8");
-  const expected = Buffer.from(token, "utf8");
-  return given.length === expected.length && timingSafeEqual(given, expected) ? null : json({ error: "Unauthorized." }, 401);
-}
 
 /** Every member of every buyer account, and the carts buyers have sent. */
 export async function GET(req: NextRequest) {
@@ -38,6 +26,12 @@ export async function GET(req: NextRequest) {
  *       `role` is owner, admin or member, and a member when left out.
  *       Sent again for someone already there, it changes what is given.
  *   { "remove": "ana@acme.com" }   removes the member and ends their sessions
+ *   { "save": { "company": "Acme Robotics", "field": "health" } }
+ *       puts every dataset whose field contains that word in the account's
+ *       Sample room; `email` in place of `company` names the account, or the
+ *       person where they have none, by one of its members, and
+ *       `refs: ["HC-01"]` in place of `field` is those datasets.
+ *       Answers { company, datasets }
  */
 export async function POST(req: NextRequest) {
   const refused = refusal(req);
@@ -53,6 +47,9 @@ export async function POST(req: NextRequest) {
         ...(await addMember({ email: body.add, company: body.company, name: body.name, note: body.note, role: body.role })),
       });
     }
+    if ("save" in body && body.save && typeof body.save === "object") {
+      return json({ ok: true, ...(await saveForBuyer(body.save)) });
+    }
     if ("remove" in body) {
       return (await removeMember(body.remove)) ? json({ ok: true }) : json({ error: "That address is not a member." }, 404);
     }
@@ -60,5 +57,5 @@ export async function POST(req: NextRequest) {
     if (err instanceof MemberError) return json({ error: err.message }, 400);
     throw err;
   }
-  return json({ error: "Send add or remove." }, 400);
+  return json({ error: "Send add, remove or save." }, 400);
 }

@@ -89,8 +89,11 @@ test("applies to an empty database", async () => {
     "buyer_delivery_endpoints",
     "buyer_interest",
     "buyer_members",
+    "buyer_payments",
     "buyer_sessions",
     "buyers",
+    "sample_index",
+    "sample_index_state",
     "schema_migrations",
   ]);
 });
@@ -213,6 +216,56 @@ test("leaves the app's own queries runnable", async () => {
     LIMIT 1
   `;
   assert.equal(provider.length, 0);
+});
+
+/**
+ * The data index is built from the seller app's sample room tables and
+ * retrieved from by the Get started chat. This runs `lib/sample-index.mjs`
+ * itself: every dataset and sample gets an entry, a change in the sample
+ * room rebuilds it, and who a dataset came from is never in it.
+ */
+test("indexes the whole sample room, without sources", async () => {
+  const { syncIndex, retrieve } = await import("../lib/sample-index.mjs");
+  await migrate();
+  await createExternalTables();
+
+  await sql`
+    INSERT INTO sample_room_datasets (ref, title, field, source, description)
+    VALUES ('KIT-01', 'Commercial kitchen prep', 'Food service', 'Hidden Supplier', 'Line cooks at work'),
+           ('WH-01', 'Warehouse picking', 'Logistics', 'Other Supplier', ''),
+           ('OLD-01', 'Kitchen, withdrawn', 'Food service', 'x', '')
+  `;
+  await sql`UPDATE sample_room_datasets SET removed_at = now() WHERE ref = 'OLD-01'`;
+  await sql`
+    INSERT INTO sample_room_items (dataset_id, title, source, category, kind, object_key, filename, content_type, uploaded_at)
+    SELECT id, 'Tote packing', 'Hidden Supplier', 'x', 'video', 'sample-room/t.mp4', 't.mp4', 'video/mp4', now()
+    FROM sample_room_datasets WHERE ref = 'WH-01'
+  `;
+  await sql`
+    INSERT INTO sample_room_items (dataset_id, title, source, category, kind, object_key, filename, content_type)
+    SELECT id, 'Never uploaded', 'x', 'x', 'video', 'sample-room/n.mp4', 'n.mp4', 'video/mp4'
+    FROM sample_room_datasets WHERE ref = 'WH-01'
+  `;
+
+  assert.equal(await syncIndex(sql, { force: true }), true, "the first sync builds the index");
+  assert.equal(await syncIndex(sql, { force: true }), false, "an unchanged sample room is not rebuilt");
+
+  const entries = await sql`SELECT dataset_ref, kind, title, body FROM sample_index ORDER BY dataset_ref, kind`;
+  assert.deepEqual(
+    entries.map((e) => `${e.dataset_ref} ${e.kind} ${e.title}`),
+    ["KIT-01 dataset Commercial kitchen prep", "WH-01 dataset Warehouse picking", "WH-01 sample Tote packing"],
+    "one entry per live dataset and per uploaded sample, and nothing removed"
+  );
+  assert.ok(!entries.some((e) => /supplier/i.test(e.body)), "no entry carries a source");
+
+  const refs = async (tsquery) => (await retrieve(sql, tsquery)).map((e) => e.datasetRef);
+  assert.deepEqual(await refs("kitch:*"), ["KIT-01"], "a prefix finds the word");
+  assert.deepEqual(await refs("tote:*"), ["WH-01"], "a dataset is found through its sample");
+  assert.deepEqual(await refs("hidden:* | supplier:*"), [], "a source's name retrieves nothing");
+
+  await sql`UPDATE sample_room_datasets SET description = 'Forklift loading' WHERE ref = 'WH-01'`;
+  assert.equal(await syncIndex(sql, { force: true }), true, "an edit in the sample room rebuilds the index");
+  assert.deepEqual(await refs("forklift:*"), ["WH-01"]);
 });
 
 /**

@@ -23,8 +23,8 @@ export async function addPersonAction(_prev: AddPersonState, formData: FormData)
     if (err instanceof MemberError) return { status: "error", message: err.message };
     throw err;
   }
-  revalidatePath("/people");
-  redirect("/people");
+  revalidatePath("/settings");
+  redirect("/settings");
 }
 
 const memberId = (formData: FormData) => Number(formData.get("memberId")?.toString() ?? "");
@@ -39,7 +39,7 @@ async function change(run: (buyer: NonNullable<Awaited<ReturnType<typeof verifyB
   } catch (err) {
     if (!(err instanceof MemberError)) throw err;
   }
-  revalidatePath("/people");
+  revalidatePath("/settings");
 }
 
 export async function removePersonAction(formData: FormData): Promise<void> {

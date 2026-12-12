@@ -47,13 +47,10 @@ export default function AddPersonForm({ roles, domain }: { roles: BuyerRole[]; d
         <input type="hidden" name="role" value={roles[0]} />
       )}
       <div className="formFooter">
-        <button type="submit" className="formBtn" disabled={pending} aria-disabled={pending}>
+        <button type="submit" className="buyerBtn" disabled={pending} aria-disabled={pending}>
           Add
-          <span className="formArr" aria-hidden>
-            →
-          </span>
         </button>
-        <Link href="/people" className="formLinkBtn">
+        <Link href="/settings" className="formLinkBtn">
           Cancel
         </Link>
         <p className="formMsg formMsg-error" aria-live="polite">
