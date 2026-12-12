@@ -1,7 +1,7 @@
 import BuyerSidebar from "../components/buyer/BuyerSidebar";
 import { verifyBuyerSession } from "../../lib/buyer-auth";
 import { listCart } from "../../lib/cart";
-import { countDue } from "../../lib/payments";
+import { countDue, PAYMENT_OPEN } from "../../lib/payments";
 
 /**
  * The buyer app: the Get started chat, the sample room, SOWs and licenses, delivery, payment and settings,
@@ -15,7 +15,7 @@ export default async function BuyerAppLayout({ children }: { children: React.Rea
 
   const [saved, due] = await Promise.all([
     listCart(buyer.inviteId).then((lines) => lines.length),
-    buyer.buyerId === null ? 0 : countDue(buyer.buyerId),
+    !PAYMENT_OPEN ? null : buyer.buyerId === null ? 0 : countDue(buyer.buyerId),
   ]);
 
   return (

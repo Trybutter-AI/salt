@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { payAction } from "../../actions/payment";
 import { requireBuyer } from "../../../lib/buyer-portal";
-import { canTakePayment, listPayments, money, settleReturn } from "../../../lib/payments";
+import { notFound } from "next/navigation";
+import { canTakePayment, listPayments, money, PAYMENT_OPEN, settleReturn } from "../../../lib/payments";
 import { day } from "../../../lib/format";
 
 export const metadata: Metadata = { title: "Payment", robots: { index: false, follow: false } };
@@ -17,6 +18,7 @@ export default async function PaymentPage({
 }: {
   searchParams: Promise<{ session?: string | string[]; failed?: string | string[] }>;
 }) {
+  if (!PAYMENT_OPEN) notFound();
   const buyer = await requireBuyer("/payment");
   const { session, failed } = await searchParams;
   if (buyer.buyerId !== null && typeof session === "string") await settleReturn(buyer.buyerId, session);
@@ -63,7 +65,7 @@ export default async function PaymentPage({
                         {open && (
                           <form action={payAction}>
                             <input type="hidden" name="id" value={p.id} />
-                            <button type="submit" className="buyerBtn">
+                            <button type="submit" className="formLinkBtn">
                               Pay
                             </button>
                           </form>

@@ -139,6 +139,11 @@ this table. Whoever sets a delivery up reads the details with
 
 ### Payment
 
+Hidden for now: `PAYMENT_OPEN` in `lib/payments.ts` is `false` until Stripe is
+set up and a payment has been taken end to end. While it is off the page is
+not in the sidebar, `/payment` is a 404, and the chat does not mention it.
+What follows is how it works once it is on.
+
 `/payment` lists what the company owes Butter for delivery and what it has
 paid. There is no price list: an amount exists once Butter puts one on the
 page through `POST /api/admin/buyer-payments` with `ADMIN_TOKEN` as a bearer:

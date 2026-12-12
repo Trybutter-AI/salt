@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { verifyBuyerSession } from "../../lib/buyer-auth";
-import { openCheckout } from "../../lib/payments";
+import { openCheckout, PAYMENT_OPEN } from "../../lib/payments";
 
 /** This site's own address, for Stripe to send the buyer back to. */
 async function origin(): Promise<string> {
@@ -16,6 +16,7 @@ async function origin(): Promise<string> {
 
 /** Opens Stripe's Checkout page for one payment the buyer's company owes. */
 export async function payAction(formData: FormData): Promise<void> {
+  if (!PAYMENT_OPEN) redirect("/start");
   const buyer = await verifyBuyerSession();
   if (!buyer) redirect("/login?next=/payment");
   if (buyer.buyerId === null) redirect("/payment");

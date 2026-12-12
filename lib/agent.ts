@@ -25,7 +25,8 @@ export type BuyerState = {
   hasCompany: boolean;
   agreements: number;
   deliverySet: boolean;
-  paymentsDue: number;
+  /** Null while the Payment page is hidden: the guide then leaves payment out. */
+  paymentsDue: number | null;
 };
 
 export type AgentReply = { text: string; datasets: SearchResult[] };
@@ -47,7 +48,7 @@ How it works here, in order:
 2. Look at samples. Opening a row plays its sample files. Save keeps a dataset in their Sample room.
 3. Request. In the Sample room, Request sends the saved samples to Butter. Butter replies with a statement of work or license, which then appears under SOWs and licenses.
 4. Delivery. On the Delivery page they enter the S3 bucket or Azure container the data should go to.
-5. Payment. Once Butter puts an amount on the Payment page, they pay it there by card.
+5. Payment. Butter arranges payment with them directly once delivery is agreed. There is no payment page in the app; do not send them to one.
 
 Rules:
 - State only what a search returned. Do not invent datasets, hours, prices, dates or terms. Butter quotes prices after a request; you never do.
@@ -90,7 +91,7 @@ function stateLine(state: BuyerState): string {
     `${state.saved} saved in the Sample room.`,
     state.hasCompany ? `${state.agreements} open SOWs or licenses.` : "No company on the account yet, so no SOWs, delivery or payment until Butter links one.",
     state.hasCompany ? (state.deliverySet ? "A delivery destination is saved." : "No delivery destination saved.") : "",
-    state.hasCompany ? `${state.paymentsDue} payments due.` : "",
+    state.hasCompany && state.paymentsDue !== null ? `${state.paymentsDue} payments due. They pay on the Payment page, by card.` : "",
   ]
     .filter(Boolean)
     .join(" ");

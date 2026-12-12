@@ -9242,6 +9242,7 @@ body[data-wb-rail="collapsed"] .workbench {
   color: inherit;
   text-underline-offset: 3px;
 }
+/* The main action of a page or form: a yellow button. */
 .buyerBtn {
   font: inherit;
   font-size: 0.88rem;
@@ -9264,6 +9265,24 @@ body[data-wb-rail="collapsed"] .workbench {
 .buyerBtn:disabled {
   opacity: 0.5;
   cursor: default;
+}
+/* An action set inline, in a table row or beside other content (Save,
+   Remove, Pay, Clear, Delete): underlined text that fills in as a light
+   yellow block under the pointer or the keyboard. The padding is always
+   there, so nothing moves when it does. */
+.buyerPage .formLinkBtn {
+  padding: 0.35rem 0.6rem;
+  white-space: nowrap;
+  transition: background-color 0.12s ease;
+}
+.buyerPage .formLinkBtn:hover:not(:disabled),
+.buyerPage .formLinkBtn:focus-visible {
+  background: rgba(250, 224, 156, 0.6);
+  text-decoration: none;
+}
+.buyerPage .formLinkBtn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 /* The chat: the conversation, then the box held at the bottom. */
 .buyerChat {

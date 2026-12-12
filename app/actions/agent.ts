@@ -6,7 +6,7 @@ import { answer, cleanHistory, type AgentReply, type BuyerState } from "../../li
 import { cartRefs } from "../../lib/cart";
 import { getDelivery } from "../../lib/delivery";
 import { listBuyerLicenses } from "../../lib/licenses";
-import { countDue } from "../../lib/payments";
+import { countDue, PAYMENT_OPEN } from "../../lib/payments";
 
 export type AskResult = (AgentReply & { saved: string[] }) | { error: string };
 
@@ -23,7 +23,7 @@ export async function askAction(history: unknown): Promise<AskResult> {
     cartRefs(buyer.inviteId),
     company === null ? [] : listBuyerLicenses(company),
     company === null ? null : getDelivery(company),
-    company === null ? 0 : countDue(company),
+    company === null || !PAYMENT_OPEN ? null : countDue(company),
   ]);
   const state: BuyerState = {
     saved: saved.size,

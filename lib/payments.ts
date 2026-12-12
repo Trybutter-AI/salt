@@ -33,6 +33,15 @@ export class PaymentError extends Error {}
 
 type Row = Omit<Payment, "id"> & { id: string };
 
+/**
+ * Whether buyers are shown the Payment page. Off until Stripe is set up and
+ * a payment has been taken end to end: while it is off the page is not in
+ * the sidebar, its address is a 404, Pay does nothing, and the chat does not
+ * mention payment. The table, the operator route and the webhook stay, so
+ * turning it on is this one line.
+ */
+export const PAYMENT_OPEN = false;
+
 export function canTakePayment(): boolean {
   return stripe !== null;
 }

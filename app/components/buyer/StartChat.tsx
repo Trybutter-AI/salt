@@ -95,7 +95,7 @@ export default function StartChat({ saved: savedAtLoad }: { saved: string[] }) {
         format: d.format || "Not stated",
         action: (
           <form action={() => keep(d.ref, !kept)}>
-            <button type="submit" className={kept ? "formLinkBtn" : "buyerBtn"}>
+            <button type="submit" className="formLinkBtn">
               {kept ? "Remove" : "Save"}
             </button>
           </form>
