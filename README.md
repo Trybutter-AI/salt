@@ -13,9 +13,10 @@ name. Change the two together.
 
 ## Buyer app
 
-A signed-in buyer gets four sections under one row of tabs
-(`app/(buyer)/layout.tsx`): the sample room, their cart, SOWs and licenses,
-and delivery. Signed out, each goes to the sign-in form and back.
+Signed out, the site is the public one: the curated cards on `/` and the
+request form. Signed in, `/` goes to `/start`, and six sections sit down the
+left (`app/(buyer)/layout.tsx`): Get started, the sample room, SOWs and licenses,
+delivery, payment and settings. Signed out, each goes to the sign-in form and back.
 
 ### Buyer accounts
 
@@ -51,26 +52,68 @@ are emailed through Resend (`RESEND_API_KEY`) from the address the seller
 app's email comes from, and are signed with `BUYER_SECRETS_KEY`; nothing
 stores them. Google is left off the form when it is not set up.
 
-### Sample room and cart
+### Get started
 
-`/samples` is a catalog of datasets Butter can supply, each with a few
-sample files. Nothing public links to it and it is not in the sitemap: a
-buyer is given the address, and signed in it is the first tab. Who a dataset
-comes from is not shown, and is not read from the database. The seller app owns `sample_room_datasets`, `sample_room_items`
-and the files, which sit under `sample-room/` in the original bucket. Butter
-adds datasets and uploads samples through that app's operator route
-(`POST /api/admin/sample-room`); this app reads. `lib/sample-room.ts` holds
-every query, and each one leaves out anything removed and any file whose upload
-never arrived.
+`/start` is the signed-in home: a chat. The buyer says what data they need,
+and Claude searches the data index, shows the datasets that fit as rows under
+its reply, each with a Save button and its samples one click in, and says
+what the next step is: save, request, agree a SOW, set up delivery, pay.
+Nothing public links to it and it is not in the sitemap.
 
-`/samples/media/[id]` checks the session and redirects to a bucket link
-signed for an hour. The buyer's email is drawn over pictures and video, so a
-screenshot says whose account it came from.
+The loop is `lib/agent.ts`, run inside the request on the Messages API
+(`ANTHROPIC_API_KEY`, model `claude-opus-5-5`). Claude has two tools.
+`search_data` is `searchIndex`. `show_datasets` names the results to draw,
+and only a dataset a search in the same turn returned can be shown, so a
+reply cannot carry one that does not exist. The prompt tells it to state
+only what a search returned, never to quote a price, and never to name a
+source; the last of those it could not do anyway, since sources are not read.
+It is also told where the buyer stands (how many saved, whether a delivery
+destination is set, payments due) so it can say what comes next.
 
-A dataset can be added to the cart from its page. `/cart` lists what was
-picked and sends it to Butter with a note: that records the request
-(`buyer_cart_requests`) and empties the cart. Nothing is bought or priced
-here, and nothing is emailed; Butter reads requests from the operator route.
+The conversation is kept in the browser tab and sent whole with each
+question, as text; who is asking comes from the session. With no
+`ANTHROPIC_API_KEY` the chat still answers, by searching for the buyer's own
+words and showing what matched.
+
+The data index is `sample_index`: one entry for every dataset in the sample
+room and one for every sample file under it, each holding the passage Claude
+is given and the search terms, with a GIN index on those. The sample room's
+own tables (`sample_room_datasets`, `sample_room_items`, files under
+`sample-room/` in the original bucket) belong to the seller app, where Butter
+adds datasets through the operator route (`POST /api/admin/sample-room`), so
+this app keeps its own copy of the words rather than index tables it does not
+migrate. `lib/sample-index.mjs` compares the two before a search, at most
+every thirty seconds, and rebuilds the index in one transaction when the
+sample room has changed.
+
+`searchIndex` in `lib/search.ts` retrieves entries for a query, gathers them
+into datasets, ranks a dataset by its own entry and its samples' together,
+and hands back the passages that matched; that is what Claude reads before it
+answers. Any of the words can match and more matches rank higher. Retrieval
+is by words (Postgres full-text, prefix terms), not by meaning: Claude closes
+some of the gap by searching with synonyms. Meaning-based retrieval would
+need an embeddings provider and pgvector, and `searchIndex` is the one
+function to change for it.
+
+Who a dataset comes from is not shown, not read, and never copied into the
+index, so typing a source's name retrieves nothing. Nothing removed is
+indexed, and no file whose upload never arrived.
+
+`/samples/[ref]` is one dataset and its samples. `/samples/media/[id]` checks
+the session and redirects to a bucket link signed for an hour. The buyer's
+email is drawn over pictures and video, so a screenshot says whose account it
+came from.
+
+### Sample room
+
+`/samples` is the buyer's own room: the datasets they kept with the Save
+button in the chat or on a dataset's page. The list belongs to the person.
+They can send it to Butter: that records the request (`buyer_cart_requests`)
+and empties the list. Nothing is bought or priced there, and nothing is
+emailed; Butter reads requests from the operator route. The tables are still
+named for the cart this used to be. Footage collected for the buyer's company
+is not listed here; `/samples/footage/[fileId]` is only the gate in front of
+the bucket, described under Assignments.
 
 ### SOWs and licenses
 
@@ -93,6 +136,34 @@ Saving does not start or change a delivery: the delivery service does not read
 this table. Whoever sets a delivery up reads the details with
 
     node scripts/read-delivery.mjs "Acme Robotics"
+
+### Payment
+
+`/payment` lists what the company owes Butter for delivery and what it has
+paid. There is no price list: an amount exists once Butter puts one on the
+page through `POST /api/admin/buyer-payments` with `ADMIN_TOKEN` as a bearer:
+
+    { "request": { "company": "Acme Robotics", "description": "Delivery, first 40 hours", "amount_cents": 480000 } }
+    { "void": 12 }
+
+`GET` lists every row. Pay opens Stripe's own Checkout page, so no card
+detail reaches this app. A row is marked paid only on Stripe's word: the
+webhook at `/api/stripe/webhook` (signed with `STRIPE_WEBHOOK_SECRET`), or
+the session read back from Stripe when the buyer returns. Opening Checkout
+again for the same row closes the page opened before, so it cannot be paid
+twice from two tabs. With no `STRIPE_SECRET_KEY` the page lists what is owed
+and says payment cannot be taken.
+
+### Settings
+
+`/settings` is where a buyer changes the name on their own invite and invites
+an admin. Everyone on a company's account is an admin of it: they see the
+same SOWs, delivery details and payments, and any of them can invite another.
+The new person joins the inviter's company, is emailed through Resend when
+that is set up, and is recorded with who invited them
+(`buyer_invites.invited_by`; null means Butter did). A buyer cannot bring back
+an address Butter revoked or take one from another company: any address the
+list has ever held is refused. Someone with no company yet cannot invite.
 
 ### Assignments
 
@@ -117,7 +188,7 @@ Two rules sit in front of the bucket, both in `getBuyerFootageObject`:
   `clean`). Anything else is reported as missing, so a file still being
   checked and another buyer's recording look the same from outside.
 
-`/portal/footage/[fileId]` redirects to a bucket URL signed for fifteen
+`/samples/footage/[fileId]` redirects to a bucket URL signed for fifteen
 minutes rather than proxying the bytes: a recording runs to gigabytes, and a
 proxy would hold a connection open for the length of the video and break
 seeking. The signed URL never reaches the HTML, so what is in the markup is a
@@ -126,7 +197,8 @@ path that re-checks the session on every hit.
 ## Database
 
 This app owns `buyer_interest`, `buyer_invites`, `buyer_sessions`,
-`buyer_cart_items`, `buyer_cart_requests` and `buyer_delivery_endpoints`, and
+`buyer_cart_items`, `buyer_cart_requests`, `buyer_delivery_endpoints`,
+`buyer_payments`, `sample_index` and `sample_index_state`, and
 shares `buyers` with the seller app.
 It also reads `providers`, `provider_sessions`, `listings`, the sample room's
 `sample_room_datasets` and `sample_room_items`, `contracts` and

@@ -1,21 +1,9 @@
-import { timingSafeEqual } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import { json, refusal } from "../../../../lib/admin-token";
 import { InviteError, inviteBuyer, listCartRequests, listInvites, revokeBuyer } from "../../../../lib/buyer-invites";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const NO_STORE = { "Cache-Control": "no-store" } as const;
-const json = (body: object, status = 200) => NextResponse.json(body, { status, headers: NO_STORE });
-
-/** ADMIN_TOKEN as a bearer, compared in constant time. With none set the route is off. */
-function refusal(req: NextRequest): NextResponse | null {
-  const token = process.env.ADMIN_TOKEN;
-  if (!token) return json({ error: "Endpoint disabled. Set ADMIN_TOKEN to enable." }, 503);
-  const given = Buffer.from(req.headers.get("authorization")?.match(/^bearer\s+(.+)$/i)?.[1] ?? "", "utf8");
-  const expected = Buffer.from(token, "utf8");
-  return given.length === expected.length && timingSafeEqual(given, expected) ? null : json({ error: "Unauthorized." }, 401);
-}
 
 /** Who is invited to the buyer app, and the carts buyers have sent. */
 export async function GET(req: NextRequest) {

@@ -9,19 +9,13 @@ export default function SendCartForm() {
   const [state, formAction, pending] = useActionState(sendCartAction, initialState);
 
   return (
-    <form action={formAction} className="formGrid buyerForm" aria-label="Send cart">
-      <label className="formField formFieldWide">
-        <span className="formLabel">Note</span>
-        <textarea name="note" rows={3} maxLength={2000} className="formInput formTextarea" />
-      </label>
+    <form action={formAction} className="formGrid buyerForm" aria-label="Request saved samples">
       <div className="formFooter">
-        <button type="submit" className="formBtn" disabled={pending} aria-disabled={pending}>
+        <button type="submit" className="buyerBtn" disabled={pending} aria-disabled={pending}>
           Request
-          <span className="formArr" aria-hidden>
-            →
-          </span>
         </button>
         <p className={`formMsg formMsg-${state.status === "error" ? "error" : "success"}`} aria-live="polite">
+          {state.status === "sent" && "Sent."}
           {state.status === "error" && state.message}
         </p>
       </div>

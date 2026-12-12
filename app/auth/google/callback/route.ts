@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
 
   const cookieStore = await cookies();
   const expectedState = cookieStore.get(GOOGLE_OAUTH_STATE_COOKIE)?.value;
-  const next = localPath(cookieStore.get(GOOGLE_NEXT_COOKIE)?.value, "/samples");
+  const next = localPath(cookieStore.get(GOOGLE_NEXT_COOKIE)?.value, "/start");
   cookieStore.delete(GOOGLE_OAUTH_STATE_COOKIE);
   cookieStore.delete(GOOGLE_NEXT_COOKIE);
 

@@ -92,11 +92,8 @@ export default function DeliveryForm({ saved }: { saved: DeliverySettings | null
       )}
 
       <div className="formFooter">
-        <button type="submit" className="formBtn" disabled={pending} aria-disabled={pending}>
+        <button type="submit" className="buyerBtn" disabled={pending} aria-disabled={pending}>
           Save
-          <span className="formArr" aria-hidden>
-            →
-          </span>
         </button>
         <p className={`formMsg formMsg-${state.status === "error" ? "error" : "success"}`} aria-live="polite">
           {state.status === "saved" && "Saved."}

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { verifyBuyerSession } from "../lib/buyer-auth";
 import { BUSINESSES, SCENE_TYPES, TOTALS } from "../lib/businesses";
 import BusinessCard from "./components/BusinessCard";
 
@@ -13,6 +15,9 @@ export default async function MarketplacePage({
 }: {
   searchParams: Promise<{ scene?: string | string[] }>;
 }) {
+  /* Signed in, the marketplace is the Get started chat. Signed out, it is this one. */
+  if (await verifyBuyerSession()) redirect("/start");
+
   const { scene } = await searchParams;
   const chosen = SCENE_TYPES.find((s) => s.id === scene);
   const shown = chosen ? BUSINESSES.filter((b) => b.scenes.includes(chosen.id)) : BUSINESSES;
@@ -20,7 +25,7 @@ export default async function MarketplacePage({
   return (
     <main>
       <header className="marketTop">
-        <h1 className="marketTopHeadline">Real work, on commission</h1>
+        <h1 className="marketTopHeadline">Data provenance and diverse data</h1>
         <dl className="marketTotals">
           {TOTALS.map((total) => (
             <div key={total.label}>

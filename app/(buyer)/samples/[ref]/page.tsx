@@ -41,84 +41,82 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
   ];
 
   return (
-    <main className={styles.page}>
-      <div className={styles.room}>
-        <nav className={styles.crumb}>
-          <Link href="/samples" className={styles.link}>
-            ← Sample room
-          </Link>
-          <span>{dataset.field}</span>
-        </nav>
+    <main className="buyerPage">
+      <nav className={styles.crumb}>
+        <Link href="/start" className={styles.link}>
+          ← Get started
+        </Link>
+        <span>{dataset.field}</span>
+      </nav>
 
-        <p className={styles.eyebrow}>{dataset.ref}</p>
-        <h1 className={styles.headline}>{dataset.title}</h1>
-        {dataset.description && <p className={styles.lede}>{dataset.description}</p>}
+      <p className={styles.eyebrow}>{dataset.ref}</p>
+      <h1 className={styles.headline}>{dataset.title}</h1>
+      {dataset.description && <p className={styles.lede}>{dataset.description}</p>}
 
-        <form action={inCart ? removeFromCartAction : addToCartAction} className={styles.cart}>
-          <input type="hidden" name="ref" value={dataset.ref} />
-          {inCart ? (
-            <>
-              <span className={styles.mono}>In cart</span>
-              <button type="submit" className={styles.link}>
-                Remove
-              </button>
-              <Link href="/cart" className={styles.link}>
-                Cart
-              </Link>
-            </>
-          ) : (
-            <button type="submit" className={styles.add}>
-              Add to cart
+      <form action={inCart ? removeFromCartAction : addToCartAction} className={styles.cart}>
+        <input type="hidden" name="ref" value={dataset.ref} />
+        {inCart ? (
+          <>
+            <span className={styles.mono}>Saved</span>
+            <button type="submit" className="formLinkBtn">
+              Remove
             </button>
-          )}
-        </form>
+            <Link href="/samples" className={styles.link}>
+              Sample room
+            </Link>
+          </>
+        ) : (
+          <button type="submit" className="buyerBtn">
+            Save
+          </button>
+        )}
+      </form>
 
-        <dl className={styles.facts}>
-          {facts
-            .filter(([, value]) => value)
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-        </dl>
+      <dl className={styles.facts}>
+        {facts
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+      </dl>
 
-        {items.length === 0 && <p className={styles.empty}>No sample yet.</p>}
+      {items.length === 0 && <p className="wbEmpty">No sample yet.</p>}
 
-        {shown.length > 0 && (
-          <ul className={styles.grid}>
-            {shown.map((item) => (
-              <li key={item.id}>
-                <RoomMedia item={item} viewer={viewer} />
-                <h3>
-                  {item.title}
-                  {item.lengthSeconds !== null && <span className={styles.mono}>{clock(item.lengthSeconds)}</span>}
-                </h3>
+      {shown.length > 0 && (
+        <ul className={styles.grid}>
+          {shown.map((item) => (
+            <li key={item.id}>
+              <RoomMedia item={item} viewer={viewer} />
+              <h3>
+                {item.title}
+                {item.lengthSeconds !== null && <span className={styles.mono}>{clock(item.lengthSeconds)}</span>}
+              </h3>
+              {item.description && <p>{item.description}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {listed.length > 0 && (
+        <ol className={styles.files}>
+          {listed.map((item, n) => (
+            <li key={item.id} className={styles.file}>
+              <span className={`${styles.mono} ${styles.dim}`}>{String(n + 1).padStart(2, "0")}</span>
+              <div>
+                {item.title}
                 {item.description && <p>{item.description}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {listed.length > 0 && (
-          <ol className={styles.files}>
-            {listed.map((item, n) => (
-              <li key={item.id} className={styles.file}>
-                <span className={`${styles.mono} ${styles.dim}`}>{String(n + 1).padStart(2, "0")}</span>
-                <div>
-                  {item.title}
-                  {item.description && <p>{item.description}</p>}
-                </div>
-                <RoomMedia item={item} viewer={viewer} />
-                <span className={`${styles.mono} ${styles.length}`}>
-                  {item.lengthSeconds !== null ? clock(item.lengthSeconds) : ""}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+              </div>
+              <RoomMedia item={item} viewer={viewer} />
+              <span className={`${styles.mono} ${styles.length}`}>
+                {item.lengthSeconds !== null ? clock(item.lengthSeconds) : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </main>
   );
 }
