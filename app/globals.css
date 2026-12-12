@@ -5940,6 +5940,11 @@ button.navLogoutBtn {
   opacity: 0.6;
   margin: -0.75rem 0 0.5rem;
 }
+/* Under an input, inside its field: the pull-up above is for a note that
+   follows a whole field, and here it would draw the note over the box. */
+.formField > .formHint {
+  margin: 0;
+}
 
 .formFooter {
   grid-column: 1 / -1;
