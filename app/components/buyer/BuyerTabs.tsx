@@ -4,14 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /** The buyer app's sections, across the top of each of its pages. */
-export default function BuyerTabs({ cart, company }: { cart: number; company: string | null }) {
+export default function BuyerTabs({ cart }: { cart: number }) {
   const pathname = usePathname();
   const tabs = [
     { href: "/samples", label: "Sample room" },
     { href: "/cart", label: cart > 0 ? `Cart (${cart})` : "Cart" },
     { href: "/licenses", label: "SOWs and licenses" },
     { href: "/delivery", label: "Delivery" },
-    { href: "/portal", label: "Assignments" },
   ];
 
   return (
@@ -26,7 +25,6 @@ export default function BuyerTabs({ cart, company }: { cart: number; company: st
           );
         })}
       </div>
-      {company && <span className="buyerTabsCompany">{company}</span>}
     </nav>
   );
 }

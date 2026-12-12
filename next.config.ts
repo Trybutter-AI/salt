@@ -19,6 +19,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
+  /* The assignments page is switched off for now: it reads a column the
+     live database does not have. Its addresses go to the sample room. */
+  async redirects() {
+    return [
+      { source: "/portal", destination: "/samples", permanent: false },
+      { source: "/portal/:path*", destination: "/samples", permanent: false },
+    ];
+  },
   async rewrites() {
     return [
       {

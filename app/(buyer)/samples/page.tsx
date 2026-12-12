@@ -65,7 +65,6 @@ export default async function SampleRoomPage() {
   const inCart = await cartRefs(buyer.inviteId);
 
   const datasets = await listRoomDatasets();
-  const withSamples = datasets.filter((d) => d.files > 0).length;
 
   return (
     <main className={styles.page}>
@@ -78,9 +77,6 @@ export default async function SampleRoomPage() {
           <p className={styles.empty}>No datasets yet.</p>
         ) : (
           <>
-            <p className={styles.tally}>
-              {datasets.length === 1 ? "1 dataset" : `${datasets.length} datasets`} · {withSamples} with samples
-            </p>
             <div className={styles.cols} aria-hidden>
               <span>Ref</span>
               <span>Dataset</span>
