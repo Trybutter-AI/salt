@@ -12,6 +12,6 @@ export const dynamic = "force-dynamic";
  */
 export default async function StartPage() {
   const buyer = await requireBuyer("/start");
-  const saved = await cartRefs(buyer.inviteId);
+  const saved = await cartRefs(buyer);
   return <StartChat saved={[...saved]} />;
 }

@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS buyer_payments (
   stripe_session_id TEXT,
   stripe_payment_intent TEXT,
   receipt_url TEXT,
-  paid_by BIGINT REFERENCES buyer_invites(id) ON DELETE SET NULL,
+  paid_by BIGINT REFERENCES buyer_members(id) ON DELETE SET NULL,
   paid_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

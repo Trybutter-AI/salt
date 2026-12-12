@@ -14,42 +14,61 @@ name. Change the two together.
 ## Buyer app
 
 Signed out, the site is the public one: the curated cards on `/` and the
-request form. Signed in, `/` goes to `/start`, and six sections sit down the
+request form. Signed in, `/` goes to `/start`, and five sections sit down the
 left (`app/(buyer)/layout.tsx`): Get started, the sample room, SOWs and licenses,
-delivery, payment and settings. Signed out, each goes to the sign-in form and back.
+delivery and settings. Signed out, each goes to the sign-in form and back.
 
 ### Buyer accounts
 
-Accounts are by invitation. Butter keeps a list of work emails
-(`buyer_invites`), and an address on it signs in by proving it owns the
+A buyer is an account: a `buyers` row, shared with the seller app. The
+people on it are its members (`buyer_members`), a work email each with a
+role. Nobody signs up. Butter adds the first members, an account's owners and
+admins add their colleagues, and a member signs in by proving they own their
 address: Google, or a six digit code emailed to it. There
 are no passwords. `/signup` is a request for access and creates nothing a
 person can sign in with.
 
-The form answers the same way for an address that is not invited and sends it
-nothing, so it cannot be used to find out who is on the list. Taking an
-address off the list ends its sessions at once, because every page load checks
-the list again.
+The form answers the same way for an address that is not a member and sends
+it nothing, so it cannot be used to find out who is one. Removing a member
+ends their sessions at once, because every page load checks again.
 
-A person is an invite; a company is a `buyers` row, shared with the seller
-app. An invite may name a company. The cart belongs to the person. SOWs,
-licenses, delivery details and assignments belong to the company, so everyone
-invited from one company sees the same ones, and someone invited with no
-company sees the sample room and cart only.
+The cart, SOWs, licenses, delivery details and assignments belong to the
+account, so every member of it sees the same ones. Butter may add someone
+with no account yet, a prospect: they see the sample room and a cart of their
+own, which joins the account's when they are put on one.
 
-Butter changes the list through `POST /api/admin/buyer-invites` with
+A member is an owner, an admin or a member, the same three a workspace has in
+the seller app. `lib/buyer-roles.mjs` holds the rules:
+
+| | Owner | Admin | Member |
+|---|---|---|---|
+| Sample room, cart, SOWs and licenses | yes | yes | yes |
+| See delivery details and who is on the account | yes | yes | yes |
+| Change delivery details | yes | yes | no |
+| Add a colleague | any role | as a member | no |
+| Remove a colleague | anyone | members | no |
+| Change a role | yes | no | no |
+
+Nobody removes themself or changes their own role, so an account always keeps
+an owner. `/settings` lists the account and `/people/add` adds to it. A
+colleague is added at the adder's own email domain and is not emailed; anyone
+else is Butter's to add.
+
+Butter changes members through `POST /api/admin/buyer-members` with
 `ADMIN_TOKEN` as a bearer:
 
-    { "invite": "ana@acme.com", "company": "Acme Robotics", "name": "Ana Diaz" }
-    { "revoke": "ana@acme.com" }
+    { "add": "ana@acme.com", "company": "Acme Robotics", "role": "owner", "name": "Ana Diaz" }
+    { "remove": "ana@acme.com" }
     { "save": { "company": "Acme Robotics", "field": "health" } }
 
 `company` is a buyer as Butter App names it, and is left out for a prospect.
-`save` puts datasets in a buyer's Sample room for them: every dataset whose
-field contains the word, for each person invited at the company. `email` in
-place of `company` is one person, and `refs` in place of `field` is a list of
-datasets. It answers who got what, and saving twice changes nothing.
-`GET` lists who is invited and the carts buyers have sent.
+`role` is a member when left out. Sent again for someone already there, `add`
+changes what it names. `save` puts datasets in the account's Sample room for
+them: every dataset whose field contains the word. `email` in place of
+`company` names the account by one of its members, or a person who has no
+account yet, and `refs` in place of `field` is a list of datasets. Saving
+twice changes nothing. `GET` lists every member and the carts buyers have
+sent.
 
 Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, with
 `<site>/auth/google/callback` added to the client's redirect addresses. Codes
@@ -112,8 +131,9 @@ came from.
 ### Sample room
 
 `/samples` is the buyer's own room: the datasets they kept with the Save
-button in the chat or on a dataset's page. The list belongs to the person.
-They can send it to Butter: that records the request (`buyer_cart_requests`)
+button in the chat or on a dataset's page. The list belongs to the account,
+so everyone on it sees and sends the same one; someone with no account yet
+has a list of their own. They can send it to Butter: that records the request (`buyer_cart_requests`)
 and empties the list. Nothing is bought or priced there, and nothing is
 emailed; Butter reads requests from the operator route. The tables are still
 named for the cart this used to be. Footage collected for the buyer's company
@@ -166,14 +186,10 @@ and says payment cannot be taken.
 
 ### Settings
 
-`/settings` is where a buyer changes the name on their own invite and invites
-an admin. Everyone on a company's account is an admin of it: they see the
-same SOWs, delivery details and payments, and any of them can invite another.
-The new person joins the inviter's company, is emailed through Resend when
-that is set up, and is recorded with who invited them
-(`buyer_invites.invited_by`; null means Butter did). A buyer cannot bring back
-an address Butter revoked or take one from another company: any address the
-list has ever held is refused. Someone with no company yet cannot invite.
+`/settings` is where a member changes the name they go by, and where the
+account's people are listed with their roles. The rules for who may add,
+remove or change whom are under Buyer accounts above; `/people/add` is the
+form for adding a colleague, and `/people` comes here.
 
 ### Assignments
 
@@ -206,7 +222,7 @@ path that re-checks the session on every hit.
 
 ## Database
 
-This app owns `buyer_interest`, `buyer_invites`, `buyer_sessions`,
+This app owns `buyer_interest`, `buyer_members`, `buyer_sessions`,
 `buyer_cart_items`, `buyer_cart_requests`, `buyer_delivery_endpoints`,
 `buyer_payments`, `sample_index` and `sample_index_state`, and
 shares `buyers` with the seller app.

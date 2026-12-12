@@ -24,7 +24,7 @@ export async function payAction(formData: FormData): Promise<void> {
   const id = Number(formData.get("id"));
   let url: string | null = null;
   try {
-    url = await openCheckout({ buyerId: buyer.buyerId, inviteId: buyer.inviteId, email: buyer.email }, id, await origin());
+    url = await openCheckout({ buyerId: buyer.buyerId, memberId: buyer.memberId, email: buyer.email }, id, await origin());
   } catch (err) {
     console.error("[buyer payment] checkout not opened", err);
     redirect("/payment?failed=1");

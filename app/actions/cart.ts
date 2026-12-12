@@ -5,7 +5,8 @@ import { verifyBuyerSession } from "../../lib/buyer-auth";
 import { addToCart, removeFromCart, sendCart } from "../../lib/cart";
 import { captureServerEvent } from "../../lib/posthog-server";
 
-/* Each action finds the buyer from the session itself: a form field never says whose cart it is. */
+/* Each action finds the buyer from the session itself: a form field never says whose cart it is.
+   The cart is the account's, so any member of it fills, empties and sends the same one. */
 
 function refresh() {
   /* The sidebar counts what is saved, and it is on every buyer page. */
@@ -15,14 +16,14 @@ function refresh() {
 export async function addToCartAction(formData: FormData): Promise<void> {
   const buyer = await verifyBuyerSession();
   if (!buyer) return;
-  await addToCart(buyer.inviteId, formData.get("ref")?.toString() ?? "");
+  await addToCart(buyer, formData.get("ref")?.toString() ?? "");
   refresh();
 }
 
 export async function removeFromCartAction(formData: FormData): Promise<void> {
   const buyer = await verifyBuyerSession();
   if (!buyer) return;
-  await removeFromCart(buyer.inviteId, formData.get("ref")?.toString() ?? "");
+  await removeFromCart(buyer, formData.get("ref")?.toString() ?? "");
   refresh();
 }
 
@@ -31,7 +32,7 @@ export type SendCartState = { status: "idle" | "sent" | "error"; message?: strin
 export async function sendCartAction(_prev: SendCartState, formData: FormData): Promise<SendCartState> {
   const buyer = await verifyBuyerSession();
   if (!buyer) return { status: "error", message: "Log in again to send." };
-  const sent = await sendCart(buyer.inviteId, formData.get("note")?.toString() ?? "");
+  const sent = await sendCart(buyer, formData.get("note")?.toString() ?? "");
   if (!sent) return { status: "error", message: "Nothing saved." };
   await captureServerEvent(`buyer:${buyer.email}`, "buyer_cart_sent", {});
   refresh();

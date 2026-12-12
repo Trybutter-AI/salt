@@ -87,7 +87,7 @@ export async function countDue(buyerId: number): Promise<number> {
  * same row is closed first, so the row cannot be paid twice from two tabs.
  */
 export async function openCheckout(
-  buyer: { buyerId: number; inviteId: number; email: string },
+  buyer: { buyerId: number; memberId: number; email: string },
   paymentId: number,
   origin: string
 ): Promise<string | null> {
@@ -123,7 +123,7 @@ export async function openCheckout(
     ],
     customer_email: buyer.email,
     client_reference_id: String(paymentId),
-    metadata: { payment_id: String(paymentId), invite_id: String(buyer.inviteId) },
+    metadata: { payment_id: String(paymentId), member_id: String(buyer.memberId) },
     success_url: `${origin}/payment?session={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/payment`,
   });
@@ -140,7 +140,7 @@ export async function settle(session: Stripe.Checkout.Session): Promise<void> {
   if (!sql || !stripe || session.payment_status !== "paid") return;
   const paymentId = Number(session.metadata?.payment_id);
   if (!Number.isInteger(paymentId) || paymentId <= 0) return;
-  const inviteId = Number(session.metadata?.invite_id);
+  const memberId = Number(session.metadata?.member_id);
 
   const intentId = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
   let receiptUrl: string | null = null;
@@ -154,7 +154,7 @@ export async function settle(session: Stripe.Checkout.Session): Promise<void> {
     UPDATE buyer_payments
     SET status = 'paid', paid_at = now(), stripe_session_id = ${session.id},
         stripe_payment_intent = ${intentId}, receipt_url = ${receiptUrl},
-        paid_by = (SELECT id FROM buyer_invites WHERE id = ${Number.isInteger(inviteId) ? inviteId : null})
+        paid_by = (SELECT id FROM buyer_members WHERE id = ${Number.isInteger(memberId) ? memberId : null})
     WHERE id = ${paymentId} AND status = 'due'
   `;
 }

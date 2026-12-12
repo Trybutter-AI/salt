@@ -20,7 +20,7 @@ export async function askAction(history: unknown): Promise<AskResult> {
 
   const company = buyer.buyerId;
   const [saved, agreements, delivery, due] = await Promise.all([
-    cartRefs(buyer.inviteId),
+    cartRefs(buyer),
     company === null ? [] : listBuyerLicenses(company),
     company === null ? null : getDelivery(company),
     company === null || !PAYMENT_OPEN ? null : countDue(company),

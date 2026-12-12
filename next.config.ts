@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
       /* The cart became the saved samples in the sample room. */
       { source: "/cart", destination: "/samples", permanent: false },
       { source: "/search", destination: "/start", permanent: false },
+      /* People is a section of Settings. */
+      { source: "/people", destination: "/settings", permanent: false },
     ];
   },
   async rewrites() {

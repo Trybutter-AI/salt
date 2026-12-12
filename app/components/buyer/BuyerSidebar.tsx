@@ -20,7 +20,7 @@ export default function BuyerSidebar({ saved, due }: { saved: number; due: numbe
     <nav className="buyerSide" aria-label="Buyer app">
       <div className="buyerSideList">
         {items.map((item) => {
-          const here = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const here = pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === "/settings" && pathname.startsWith("/people"));
           return (
             <Link key={item.href} href={item.href} className="buyerSideLink" aria-current={here ? "page" : undefined}>
               {item.label}

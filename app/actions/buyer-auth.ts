@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sql } from "../../lib/db";
-import { endBuyerSession, findInvite, startBuyerSession } from "../../lib/buyer-auth";
+import { endBuyerSession, findMember, startBuyerSession } from "../../lib/buyer-auth";
 import { checkEmailCode, sendEmailCode } from "../../lib/auth/email-code";
 import { LOGIN_CODE_COOKIE } from "../../lib/auth/cookies";
 import { CODE_MINUTES } from "../../lib/auth/code-token.mjs";
@@ -53,7 +53,7 @@ export async function signInBuyer(prev: BuyerSignInState, formData: FormData): P
     if (wait !== null) return { ...prev, email, error: waitMessage(wait) };
     loginFailed(email, from);
 
-    const invite = await findInvite(email);
+    const invite = await findMember(email);
     if (!invite) return { step: "code", email };
 
     const sent = await sendEmailCode(invite.email.toLowerCase());
@@ -73,7 +73,7 @@ export async function signInBuyer(prev: BuyerSignInState, formData: FormData): P
   if (wait !== null) return { ...prev, error: waitMessage(wait) };
 
   const code = (formData.get("code")?.toString() ?? "").replace(/\D/g, "");
-  const invite = await findInvite(email);
+  const invite = await findMember(email);
   const jar = await cookies();
   if (!invite || !checkEmailCode(invite.email.toLowerCase(), code, jar.get(LOGIN_CODE_COOKIE)?.value)) {
     loginFailed(email, from);

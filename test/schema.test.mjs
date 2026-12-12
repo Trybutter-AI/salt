@@ -88,7 +88,7 @@ test("applies to an empty database", async () => {
     "buyer_cart_requests",
     "buyer_delivery_endpoints",
     "buyer_interest",
-    "buyer_invites",
+    "buyer_members",
     "buyer_payments",
     "buyer_sessions",
     "buyers",
@@ -128,7 +128,11 @@ test("applies each migration exactly once", async () => {
  */
 test("applies to a database that already has the tables", async () => {
   const dir = path.join(ROOT, "migrations");
-  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort()) {
+  /* Up to 0005, which is as far as anything was ever applied without being
+     recorded. 0006 renames a table and its columns, and no earlier file can
+     be run again over that: Postgres resolves the old column name before it
+     looks at IF NOT EXISTS. */
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".sql") && f < "0006").sort()) {
     await sql.unsafe(await readFile(path.join(dir, file), "utf8"));
   }
 
@@ -615,24 +619,26 @@ test("hands out a sample's key only while it is in the room", async () => {
 /** Mirrors `verifyBuyerSession`. */
 function buyerSession(tokenHash) {
   return sql`
-    SELECT i.id AS "inviteId", i.email, i.name, i.buyer_id AS "buyerId", b.name AS company
+    SELECT m.id AS "memberId", m.email, m.name, m.buyer_id AS "buyerId", b.name AS company, m.role
     FROM buyer_sessions s
-    JOIN buyer_invites i ON i.id = s.invite_id AND i.revoked_at IS NULL
-    LEFT JOIN buyers b ON b.id = i.buyer_id
+    JOIN buyer_members m ON m.id = s.member_id AND m.revoked_at IS NULL
+    LEFT JOIN buyers b ON b.id = m.buyer_id
     WHERE s.token_hash = ${tokenHash} AND s.expires_at > now()
     LIMIT 1
   `;
 }
 
-async function invite(email, buyerId = null) {
-  const [row] = await sql`INSERT INTO buyer_invites (email, buyer_id) VALUES (${email}, ${buyerId}) RETURNING id`;
+async function invite(email, buyerId = null, role = "member") {
+  const [row] = await sql`
+    INSERT INTO buyer_members (email, buyer_id, role) VALUES (${email}, ${buyerId}, ${role}) RETURNING id
+  `;
   return row.id;
 }
 
-async function openSession(inviteId, tokenHash) {
+async function openSession(memberId, tokenHash) {
   await sql`
-    INSERT INTO buyer_sessions (invite_id, token_hash, expires_at)
-    VALUES (${inviteId}, ${tokenHash}, now() + interval '1 day')
+    INSERT INTO buyer_sessions (member_id, token_hash, expires_at)
+    VALUES (${memberId}, ${tokenHash}, now() + interval '1 day')
   `;
 }
 
@@ -651,7 +657,7 @@ test("a session lasts only while its address is invited", async () => {
   const [sam] = await buyerSession("hash-sam");
   assert.equal(sam.buyerId, null, "invited with no company yet");
 
-  await sql`UPDATE buyer_invites SET revoked_at = now() WHERE id = ${prospect}`;
+  await sql`UPDATE buyer_members SET revoked_at = now() WHERE id = ${prospect}`;
   assert.equal((await buyerSession("hash-sam")).length, 0, "taken off the list, the session stops at once");
 
   /* A session from the password days has no invite and opens nothing. */
@@ -668,39 +674,180 @@ test("refuses a second invite for the same address in another case", async () =>
   await assert.rejects(invite("Ana@Memories.test"), /duplicate key/);
 });
 
-test("keeps a cart per person and lists only datasets still in the catalog", async () => {
+/* Mirrors `held` in lib/cart.ts: the account's rows, or the person's where there is no account. */
+const held = (holder) =>
+  holder.buyerId === null ? sql`c.buyer_id IS NULL AND c.member_id = ${holder.memberId}` : sql`c.buyer_id = ${holder.buyerId}`;
+
+/* Mirrors `addToCart`: only a ref the catalog has, and once. */
+const addToCart = (holder, ref) => sql`
+  INSERT INTO buyer_cart_items (member_id, buyer_id, dataset_ref)
+  SELECT ${holder.memberId}, ${holder.buyerId}, d.ref FROM sample_room_datasets d WHERE d.ref = ${ref} AND d.removed_at IS NULL
+  ON CONFLICT DO NOTHING
+`;
+
+/* Mirrors `listCart`. */
+const listCart = async (holder) =>
+  (
+    await sql`
+      SELECT d.ref, d.title, d.field, d.geography, d.format, c.added_at AS "addedAt"
+      FROM buyer_cart_items c
+      JOIN sample_room_datasets d ON d.ref = c.dataset_ref AND d.removed_at IS NULL
+      WHERE ${held(holder)}
+      ORDER BY c.added_at, d.ref
+    `
+  ).map((l) => l.ref);
+
+test("keeps one cart per account and lists only datasets still in the catalog", async () => {
   await migrate();
   await seedRoom();
-  const ana = await invite("ana@memories.test");
-  const sam = await invite("sam@prospect.test");
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const ana = { memberId: await invite("ana@memories.test", memories.id), buyerId: memories.id };
+  const ben = { memberId: await invite("ben@memories.test", memories.id), buyerId: memories.id };
+  const sam = { memberId: await invite("sam@prospect.test"), buyerId: null };
+  const sue = { memberId: await invite("sue@prospect.test"), buyerId: null };
 
-  /* Mirrors `addToCart`: only a ref the catalog has, and once. */
-  const add = (inviteId, ref) => sql`
-    INSERT INTO buyer_cart_items (invite_id, dataset_ref)
-    SELECT ${inviteId}, d.ref FROM sample_room_datasets d WHERE d.ref = ${ref} AND d.removed_at IS NULL
-    ON CONFLICT DO NOTHING
-  `;
-  /* Mirrors `listCart`. */
-  const cart = (inviteId) => sql`
-    SELECT d.ref, d.title, d.field, d.geography, d.format, c.added_at AS "addedAt"
-    FROM buyer_cart_items c
-    JOIN sample_room_datasets d ON d.ref = c.dataset_ref AND d.removed_at IS NULL
-    WHERE c.invite_id = ${inviteId}
-    ORDER BY c.added_at, d.ref
-  `;
+  await addToCart(ana, "BTR-001");
+  await addToCart(ana, "BTR-001");
+  await addToCart(ben, "BTR-001");
+  await addToCart(ben, "BTR-002");
+  await addToCart(ana, "BTR-003");
+  await addToCart(ana, "NOPE-1");
+  await addToCart(sam, "BTR-004");
+  await addToCart(sue, "BTR-004");
 
-  await add(ana, "BTR-001");
-  await add(ana, "BTR-001");
-  await add(ana, "BTR-002");
-  await add(ana, "BTR-003");
-  await add(ana, "NOPE-1");
-  await add(sam, "BTR-004");
+  assert.deepEqual(await listCart(ana), ["BTR-001", "BTR-002"], "no withdrawn or unknown dataset, none twice");
+  assert.deepEqual(await listCart(ben), await listCart(ana), "a colleague on the account sees the same cart");
+  assert.deepEqual(await listCart(sam), ["BTR-004"], "someone with no account has a cart of their own");
+  assert.deepEqual(await listCart(sue), ["BTR-004"], "and two such people may each hold the same dataset");
 
-  assert.deepEqual((await cart(ana)).map((l) => l.ref), ["BTR-001", "BTR-002"], "no withdrawn or unknown dataset, none twice");
-  assert.deepEqual((await cart(sam)).map((l) => l.ref), ["BTR-004"], "another person's cart is their own");
+  /* Mirrors `removeFromCart`: a colleague removes a line another added. */
+  await sql`DELETE FROM buyer_cart_items c WHERE ${held(ana)} AND c.dataset_ref = 'BTR-001'`;
+  assert.deepEqual(await listCart(ben), ["BTR-002"]);
 
   await sql`UPDATE sample_room_datasets SET removed_at = now() WHERE ref = 'BTR-002'`;
-  assert.deepEqual((await cart(ana)).map((l) => l.ref), ["BTR-001"], "a dataset that left the catalog leaves the cart");
+  assert.deepEqual(await listCart(ana), [], "a dataset that left the catalog leaves the cart");
+});
+
+test("a cart someone filled before they had an account joins the account's", async () => {
+  await migrate();
+  await seedRoom();
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const ana = { memberId: await invite("ana@memories.test", memories.id), buyerId: memories.id };
+  const sam = { memberId: await invite("sam@memories.test"), buyerId: null };
+  await addToCart(ana, "BTR-001");
+  await addToCart(sam, "BTR-001");
+  await addToCart(sam, "BTR-004");
+  await sql`INSERT INTO buyer_cart_requests (member_id, buyer_id, dataset_refs) VALUES (${sam.memberId}, NULL, ${["BTR-002"]})`;
+
+  /* Mirrors `adoptCart` in lib/buyer-members.ts, run when a person is put on an account. */
+  await sql`UPDATE buyer_members SET buyer_id = ${memories.id} WHERE id = ${sam.memberId}`;
+  await sql`
+    UPDATE buyer_cart_items c SET buyer_id = ${memories.id}
+    WHERE c.member_id = ${sam.memberId} AND c.buyer_id IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM buyer_cart_items held WHERE held.buyer_id = ${memories.id} AND held.dataset_ref = c.dataset_ref
+      )
+  `;
+  await sql`DELETE FROM buyer_cart_items WHERE member_id = ${sam.memberId} AND buyer_id IS NULL`;
+  await sql`UPDATE buyer_cart_requests SET buyer_id = ${memories.id} WHERE member_id = ${sam.memberId} AND buyer_id IS NULL`;
+
+  assert.deepEqual(await listCart(ana), ["BTR-001", "BTR-004"], "their lines join, less the one already held");
+  const [{ count }] = await sql`SELECT count(*)::int AS count FROM buyer_cart_items`;
+  assert.equal(count, 2, "nothing is left behind under the person");
+  const sent = await sql`SELECT dataset_refs FROM buyer_cart_requests c WHERE ${held(ana)}`;
+  assert.deepEqual(sent.map((r) => r.dataset_refs), [["BTR-002"]], "and the cart they sent is the account's too");
+});
+
+/**
+ * 0006 and 0007 meet a database where people were "invites", everyone on an
+ * account was equal and each had a cart of their own. This puts that
+ * database together as 0005 left it and runs the two files over it.
+ */
+test("turns invites into members with an owner per account, and their carts into the account's", async () => {
+  const dir = path.join(ROOT, "migrations");
+  for (const file of (await readdir(dir)).filter((f) => f.endsWith(".sql") && f < "0006").sort()) {
+    await sql.unsafe(await readFile(path.join(dir, file), "utf8"));
+  }
+  await seedRoom();
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const old = async (email, buyerId = null) =>
+    (await sql`INSERT INTO buyer_invites (email, buyer_id) VALUES (${email}, ${buyerId}) RETURNING id`)[0].id;
+  const ana = await old("ana@memories.test", memories.id);
+  const ben = await old("ben@memories.test", memories.id);
+  const sam = await old("sam@prospect.test");
+  await sql`INSERT INTO buyer_sessions (invite_id, token_hash, expires_at) VALUES (${ben}, 'hash-ben', now() + interval '1 day')`;
+  await sql`
+    INSERT INTO buyer_cart_items (invite_id, dataset_ref, added_at) VALUES
+      (${ana}, 'BTR-001', now() - interval '2 days'),
+      (${ben}, 'BTR-001', now() - interval '1 day'),
+      (${ben}, 'BTR-002', now()),
+      (${sam}, 'BTR-001', now())
+  `;
+  await sql`INSERT INTO buyer_cart_requests (invite_id, dataset_refs) VALUES (${ben}, ${["BTR-004"]}), (${sam}, ${["BTR-004"]})`;
+
+  await migrate();
+
+  const roles = await sql`SELECT email, role FROM buyer_members ORDER BY id`;
+  assert.deepEqual(
+    roles.map((r) => `${r.email} ${r.role}`),
+    ["ana@memories.test owner", "ben@memories.test member", "sam@prospect.test member"],
+    "the first person on an account owns it; nobody else changes"
+  );
+
+  const [session] = await buyerSession("hash-ben");
+  assert.equal(session.email, "ben@memories.test", "a session from before still opens");
+
+  const lines = await sql`SELECT member_id, buyer_id, dataset_ref FROM buyer_cart_items ORDER BY dataset_ref, member_id`;
+  assert.deepEqual(
+    lines.map((l) => [l.member_id, l.buyer_id, l.dataset_ref]),
+    [
+      [ana, memories.id, "BTR-001"],
+      [sam, null, "BTR-001"],
+      [ben, memories.id, "BTR-002"],
+    ],
+    "the account holds each dataset once, under whoever added it first"
+  );
+  const requests = await sql`SELECT member_id, buyer_id FROM buyer_cart_requests ORDER BY member_id`;
+  assert.deepEqual(requests.map((r) => [r.member_id, r.buyer_id]), [[ben, memories.id], [sam, null]]);
+
+  await assert.rejects(sql`UPDATE buyer_members SET role = 'boss' WHERE id = ${ana}`, /buyer_members_role_check/);
+});
+
+/** Mirrors `listColleagues`, `colleague` and the writes beside them in lib/buyer-members.ts. */
+test("lists and changes only the people on the member's own account", async () => {
+  await migrate();
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const [other] = await sql`INSERT INTO buyers (name, password_hash, status) VALUES ('Other Lab', '', 'approved') RETURNING id`;
+  await invite("zed@memories.test", memories.id);
+  const admin = await invite("amy@memories.test", memories.id, "admin");
+  await invite("owen@memories.test", memories.id, "owner");
+  const gone = await invite("gone@memories.test", memories.id);
+  await sql`UPDATE buyer_members SET revoked_at = now() WHERE id = ${gone}`;
+  const outsider = await invite("eve@other.test", other.id, "owner");
+
+  const people = await sql`
+    SELECT id AS "memberId", email, name, role, last_login_at AS "lastLoginAt"
+    FROM buyer_members
+    WHERE buyer_id = ${memories.id} AND revoked_at IS NULL
+    ORDER BY array_position(ARRAY['owner', 'admin', 'member'], role), lower(email)
+  `;
+  assert.deepEqual(
+    people.map((p) => p.email),
+    ["owen@memories.test", "amy@memories.test", "zed@memories.test"],
+    "owners first, nobody removed, nobody from another account"
+  );
+
+  const find = (memberId, buyerId) => sql`
+    SELECT role FROM buyer_members WHERE id = ${memberId} AND buyer_id = ${buyerId} AND revoked_at IS NULL
+  `;
+  assert.equal((await find(outsider, memories.id)).length, 0, "another account's member is not found");
+  assert.equal((await find(gone, memories.id)).length, 0, "nor is one already removed");
+  assert.equal((await find(admin, memories.id))[0].role, "admin");
+
+  const changed = await sql`
+    UPDATE buyer_members SET role = 'member' WHERE id = ${outsider} AND buyer_id = ${memories.id} RETURNING id
+  `;
+  assert.equal(changed.length, 0, "and a write names the account as well");
 });
 
 test("lists a buyer's open SOWs and licenses, and nothing passed down or archived", async () => {

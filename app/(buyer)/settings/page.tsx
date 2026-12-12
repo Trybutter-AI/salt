@@ -1,19 +1,29 @@
 import type { Metadata } from "next";
-import { InviteAdminForm, NameForm } from "../../components/buyer/AccountForms";
+import Link from "next/link";
+import { NameForm } from "../../components/buyer/AccountForms";
+import { changeRoleAction, removePersonAction } from "../../actions/people";
+import { storedName } from "../../../lib/account";
+import { listColleagues } from "../../../lib/buyer-members";
 import { requireBuyer } from "../../../lib/buyer-portal";
-import { listAdmins, storedName } from "../../../lib/account";
+import { BUYER_ROLES, ROLE_LABELS, canChangeRole, canRemove, rolesToGive } from "../../../lib/buyer-roles.mjs";
 import { day } from "../../../lib/format";
 
 export const metadata: Metadata = { title: "Settings", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-/** The buyer's own name, and who else is an admin of their company's account. */
+/**
+ * The member's own name, then everyone on the account and the role each
+ * has. Every member sees the list; the controls drawn are the ones the
+ * viewer's role allows, and `lib/buyer-members` checks the same rules again
+ * when one is used.
+ */
 export default async function SettingsPage() {
   const buyer = await requireBuyer("/settings");
-  const [name, admins] = await Promise.all([
-    storedName(buyer.inviteId),
-    buyer.buyerId === null ? [] : listAdmins(buyer.buyerId, buyer.inviteId),
+  const [name, people] = await Promise.all([
+    storedName(buyer.memberId),
+    buyer.buyerId === null ? [] : listColleagues(buyer.buyerId),
   ]);
+  const adds = buyer.buyerId !== null && rolesToGive(buyer.role).length > 0;
 
   return (
     <main className="buyerPage">
@@ -23,35 +33,64 @@ export default async function SettingsPage() {
       <h2 className="buyerH2 buyerH2First">Account</h2>
       <NameForm name={name} />
 
-      <h2 className="buyerH2">Admins</h2>
-      {buyer.buyerId === null ? (
-        <p className="wbEmpty">Inviting opens with your first SOW or license.</p>
+      <h2 className="buyerH2">People</h2>
+      {people.length === 0 ? (
+        <p className="wbEmpty">People opens with your first SOW or license.</p>
       ) : (
-        <>
-          <table className="wbTable buyerList">
-            <thead>
-              <tr>
-                <th scope="col">Email</th>
-                <th scope="col">Name</th>
-                <th scope="col">Last log-in</th>
+        <table className="wbTable buyerList">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Email</th>
+              <th scope="col">Role</th>
+              <th scope="col">Last login</th>
+              <th scope="col" />
+            </tr>
+          </thead>
+          <tbody>
+            {people.map((person) => (
+              <tr key={person.memberId}>
+                <td>{person.name}</td>
+                <td className="wbMono">{person.email}</td>
+                <td>
+                  {canChangeRole(buyer, person) ? (
+                    <form action={changeRoleAction} className="buyerRoleForm">
+                      <input type="hidden" name="memberId" value={person.memberId} />
+                      <select name="role" defaultValue={person.role} className="formInput formSelect" aria-label={`Role of ${person.email}`}>
+                        {BUYER_ROLES.map((role) => (
+                          <option key={role} value={role}>
+                            {ROLE_LABELS[role]}
+                          </option>
+                        ))}
+                      </select>
+                      <button type="submit" className="formLinkBtn">
+                        Save
+                      </button>
+                    </form>
+                  ) : (
+                    ROLE_LABELS[person.role]
+                  )}
+                </td>
+                <td>{person.lastLoginAt ? day(person.lastLoginAt.toISOString()) : "Never"}</td>
+                <td className="buyerRowAction">
+                  {canRemove(buyer, person) && (
+                    <form action={removePersonAction}>
+                      <input type="hidden" name="memberId" value={person.memberId} />
+                      <button type="submit" className="formLinkBtn">
+                        Remove
+                      </button>
+                    </form>
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {admins.map((admin) => (
-                <tr key={admin.email}>
-                  <td className="wbMono">
-                    {admin.email}
-                    {admin.you && " (you)"}
-                  </td>
-                  <td>{admin.name}</td>
-                  <td>{day(admin.lastLoginAt?.toISOString() ?? null) ?? "Not yet"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <h3 className="buyerH3">Invite</h3>
-          <InviteAdminForm />
-        </>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {adds && (
+        <Link href="/people/add" className="buyerBtn">
+          Add
+        </Link>
       )}
     </main>
   );

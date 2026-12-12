@@ -4,8 +4,8 @@ import { listCart } from "../../lib/cart";
 import { countDue, PAYMENT_OPEN } from "../../lib/payments";
 
 /**
- * The buyer app: the Get started chat, the sample room, SOWs and licenses, delivery, payment and settings,
- * with the sections down the left. Each page checks the session itself and
+ * The buyer app: the Get started chat, the sample room, SOWs and licenses,
+ * delivery, people and settings, with the sections down the left. Each page checks the session itself and
  * sends a signed-out visitor to the sign-in form, so this only decides
  * whether there is a sidebar to draw.
  */
@@ -14,7 +14,7 @@ export default async function BuyerAppLayout({ children }: { children: React.Rea
   if (!buyer) return <>{children}</>;
 
   const [saved, due] = await Promise.all([
-    listCart(buyer.inviteId).then((lines) => lines.length),
+    listCart(buyer).then((lines) => lines.length),
     !PAYMENT_OPEN ? null : buyer.buyerId === null ? 0 : countDue(buyer.buyerId),
   ]);
 

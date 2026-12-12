@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { GOOGLE_NEXT_COOKIE, GOOGLE_OAUTH_STATE_COOKIE } from "../../../../lib/auth/cookies";
 import { exchangeGoogleCode, fetchGoogleProfile, requestOrigin } from "../../../../lib/auth/google";
-import { findInvite, startBuyerSession } from "../../../../lib/buyer-auth";
+import { findMember, startBuyerSession } from "../../../../lib/buyer-auth";
 import { emailDomain } from "../../../../lib/auth/kyb";
 import { captureServerEvent } from "../../../../lib/posthog-server";
 import { localPath } from "../../../../lib/urls";
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     const profile = await fetchGoogleProfile(access_token);
     if (!profile.email || !profile.email_verified) return fail("google_email_unverified");
 
-    const invite = await findInvite(profile.email);
+    const invite = await findMember(profile.email);
     if (!invite) return fail("not_invited");
 
     await startBuyerSession(invite);

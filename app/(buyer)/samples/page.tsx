@@ -25,8 +25,8 @@ const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ")
 export default async function SampleRoomPage() {
   const buyer = await requireBuyer("/samples");
   const [lines, sent, catalog] = await Promise.all([
-    listCart(buyer.inviteId),
-    listSentCarts(buyer.inviteId),
+    listCart(buyer),
+    listSentCarts(buyer),
     listRoomDatasets(),
   ]);
 

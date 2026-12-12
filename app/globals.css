@@ -9258,6 +9258,9 @@ body[data-wb-rail="collapsed"] .workbench {
   padding: 0.55rem 1.1rem;
   cursor: pointer;
   white-space: nowrap;
+  /* Also worn by a link that leads to a form, such as Add. */
+  display: inline-block;
+  text-decoration: none;
 }
 .buyerBtn:hover:not(:disabled) {
   background: transparent;
@@ -9396,6 +9399,16 @@ body[data-wb-rail="collapsed"] .workbench {
 }
 .buyerPage .buyerRowAction .formLinkBtn:focus-visible {
   outline: none;
+}
+.buyerRoleForm {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.buyerRoleForm .formSelect {
+  width: auto;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
 }
 .buyerPanelAction {
   margin: -0.75rem 0 1.75rem;
