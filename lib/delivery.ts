@@ -40,7 +40,7 @@ export async function getDelivery(buyerId: number): Promise<SavedDelivery | null
   const [row] = await sql<{ kind: DeliveryKind; settings: Record<string, string>; updatedAt: Date; updatedBy: string | null }[]>`
     SELECT e.kind, e.settings, e.updated_at AS "updatedAt", i.email AS "updatedBy"
     FROM buyer_delivery_endpoints e
-    LEFT JOIN buyer_invites i ON i.id = e.updated_by
+    LEFT JOIN buyer_members i ON i.id = e.updated_by
     WHERE e.buyer_id = ${buyerId}
   `;
   if (!row) return null;
@@ -102,7 +102,7 @@ export function readDeliveryForm(
 /** Saves a company's delivery details, replacing any it had. */
 export async function saveDelivery(
   buyerId: number,
-  inviteId: number,
+  memberId: number,
   settings: DeliverySettings,
   secret: Record<string, string>
 ): Promise<void> {
@@ -111,7 +111,7 @@ export async function saveDelivery(
   const { kind, ...shown } = settings;
   await sql`
     INSERT INTO buyer_delivery_endpoints (buyer_id, kind, settings, secret_sealed, updated_by)
-    VALUES (${buyerId}, ${kind}, ${sql.json(shown)}, ${seal(secret, key)}, ${inviteId})
+    VALUES (${buyerId}, ${kind}, ${sql.json(shown)}, ${seal(secret, key)}, ${memberId})
     ON CONFLICT (buyer_id) DO UPDATE SET
       kind = EXCLUDED.kind, settings = EXCLUDED.settings, secret_sealed = EXCLUDED.secret_sealed,
       updated_by = EXCLUDED.updated_by, updated_at = now()

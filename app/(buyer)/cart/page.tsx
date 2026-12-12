@@ -9,10 +9,10 @@ import { day } from "../../../lib/format";
 export const metadata: Metadata = { title: "Cart", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-/** The datasets a buyer picked in the sample room, and the carts they have sent to Butter. */
+/** The datasets an account picked in the sample room, and the carts it has sent to Butter. */
 export default async function CartPage() {
   const buyer = await requireBuyer("/cart");
-  const [lines, sent] = await Promise.all([listCart(buyer.inviteId), listSentCarts(buyer.inviteId)]);
+  const [lines, sent] = await Promise.all([listCart(buyer), listSentCarts(buyer)]);
 
   return (
     <main className="wbSection">
@@ -74,6 +74,7 @@ export default async function CartPage() {
               <thead>
                 <tr>
                   <th scope="col">Sent</th>
+                  <th scope="col">By</th>
                   <th scope="col">Datasets</th>
                   <th scope="col">Note</th>
                 </tr>
@@ -82,6 +83,7 @@ export default async function CartPage() {
                 {sent.map((request) => (
                   <tr key={request.id}>
                     <td>{day(request.createdAt.toISOString())}</td>
+                    <td>{request.sentBy}</td>
                     <td className="wbMono">{request.datasets.join(", ")}</td>
                     <td>{request.note}</td>
                   </tr>
