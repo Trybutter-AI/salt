@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { verifyBuyerSession } from "../lib/buyer-auth";
 import { BUSINESSES, SCENE_TYPES, TOTALS } from "../lib/businesses";
 import BusinessCard from "./components/BusinessCard";
 
@@ -13,6 +15,9 @@ export default async function MarketplacePage({
 }: {
   searchParams: Promise<{ scene?: string | string[] }>;
 }) {
+  /* Signed in, a buyer's home is the sample room. This page is for visitors. */
+  if (await verifyBuyerSession()) redirect("/samples");
+
   const { scene } = await searchParams;
   const chosen = SCENE_TYPES.find((s) => s.id === scene);
   const shown = chosen ? BUSINESSES.filter((b) => b.scenes.includes(chosen.id)) : BUSINESSES;
