@@ -5940,6 +5940,11 @@ button.navLogoutBtn {
   opacity: 0.6;
   margin: -0.75rem 0 0.5rem;
 }
+/* A note that opens a form, with no field before it: the pull-up above
+   would draw it into the heading. */
+.formGrid > .formHint:not(.formField ~ .formHint) {
+  margin: 0.9rem 0 0;
+}
 /* Under an input, inside its field: the pull-up above is for a note that
    follows a whole field, and here it would draw the note over the box. */
 .formField > .formHint {
