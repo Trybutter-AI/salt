@@ -1,11 +1,13 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { sql } from "../../lib/db";
 import { endBuyerSession, findInvite, startBuyerSession } from "../../lib/buyer-auth";
 import { checkEmailCode, sendEmailCode } from "../../lib/auth/email-code";
+import { LOGIN_CODE_COOKIE } from "../../lib/auth/cookies";
+import { CODE_MINUTES } from "../../lib/auth/code-token.mjs";
 import { emailDomain } from "../../lib/auth/kyb";
 import { captureServerEvent } from "../../lib/posthog-server";
 import { localPath } from "../../lib/urls";
@@ -15,7 +17,7 @@ export type BuyerSignInState = {
   step: "email" | "code";
   email: string;
   error?: string;
-  /** Development only, with no Twilio set up: the code, to show on screen. */
+  /** Development only, with no email set up: the code, to show on screen. */
   devCode?: string;
 };
 
@@ -56,6 +58,13 @@ export async function signInBuyer(prev: BuyerSignInState, formData: FormData): P
 
     const sent = await sendEmailCode(invite.email.toLowerCase());
     if (!sent.ok) return { step: "email", email: "", error: sent.reason };
+    (await cookies()).set(LOGIN_CODE_COOKIE, sent.token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: CODE_MINUTES * 60,
+    });
     return { step: "code", email, devCode: sent.devCode };
   }
 
@@ -65,13 +74,12 @@ export async function signInBuyer(prev: BuyerSignInState, formData: FormData): P
 
   const code = (formData.get("code")?.toString() ?? "").replace(/\D/g, "");
   const invite = await findInvite(email);
-  const checked = invite
-    ? await checkEmailCode(invite.email.toLowerCase(), code)
-    : { ok: false as const, reason: "That code did not work. Check it, or ask for a new one." };
-  if (!invite || !checked.ok) {
+  const jar = await cookies();
+  if (!invite || !checkEmailCode(invite.email.toLowerCase(), code, jar.get(LOGIN_CODE_COOKIE)?.value)) {
     loginFailed(email, from);
-    return { ...prev, error: checked.ok ? undefined : checked.reason };
+    return { ...prev, error: "That code did not work. Check it, or ask for a new one." };
   }
+  jar.delete(LOGIN_CODE_COOKIE);
   loginSucceeded(email);
 
   await startBuyerSession(invite);
