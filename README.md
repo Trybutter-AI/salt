@@ -21,7 +21,7 @@ delivery, and assignments. Signed out, each goes to the sign-in form and back.
 
 Accounts are by invitation. Butter keeps a list of work emails
 (`buyer_invites`), and an address on it signs in by proving it owns the
-address: Google, or a six digit code sent to it through Twilio Verify. There
+address: Google, or a six digit code emailed to it. There
 are no passwords. `/signup` is a request for access and creates nothing a
 person can sign in with.
 
@@ -47,8 +47,9 @@ Butter changes the list through `POST /api/admin/buyer-invites` with
 
 Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, with
 `<site>/auth/google/callback` added to the client's redirect addresses. Codes
-need the four `TWILIO_` settings in `.env.example`, and an email integration
-attached to the Verify service. Whichever is not set up is left off the form.
+are emailed through Resend (`RESEND_API_KEY`) from the address the seller
+app's email comes from, and are signed with `BUYER_SECRETS_KEY`; nothing
+stores them. Google is left off the form when it is not set up.
 
 ### Sample room and cart
 

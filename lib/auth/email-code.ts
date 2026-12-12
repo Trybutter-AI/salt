@@ -1,86 +1,72 @@
 import "server-only";
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import { secretKey } from "../secret-box.mjs";
+import { CODE_MINUTES, checkCodeToken, codeKey, makeCodeToken } from "./code-token.mjs";
 
 /**
- * A six digit code sent to an email address, through Twilio Verify.
+ * A six digit code emailed to an address, to prove whoever is signing in
+ * owns it. Sent through Resend from the address the seller app's email comes
+ * from, so a buyer sees one Butter sender.
  *
- * Twilio makes the code, sends it, keeps it and checks it, with its own
- * expiry and its own cap on wrong guesses, so nothing here stores one. The
- * Verify service needs an email integration attached in the Twilio console.
+ * Nothing stores the code: the browser that asked holds a token it cannot
+ * read (see code-token.mjs), kept in a cookie by the sign-in form.
  *
- * With Twilio not set up, a development server makes its own code, keeps it
- * in memory and hands it back to show on screen. Production never does: there
- * the form says codes cannot be sent.
+ * With no Resend key, a development server hands the code back to show on
+ * screen. Production never does: there the form says codes cannot be sent.
  */
 
-const ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
-const API_KEY_SID = process.env.TWILIO_API_KEY_SID;
-const API_KEY_SECRET = process.env.TWILIO_API_KEY_SECRET;
-const SERVICE_SID = process.env.TWILIO_VERIFY_SERVICE_SID;
-
-export function isEmailCodeConfigured(): boolean {
-  return Boolean(ACCOUNT_SID && API_KEY_SID && API_KEY_SECRET && SERVICE_SID);
-}
-
+const API_KEY = process.env.RESEND_API_KEY;
+const FROM = process.env.EMAIL_FROM || "Butter <hello@updates.trybutter.ai>";
+const REPLY_TO = process.env.EMAIL_REPLY_TO || undefined;
 const DEV = process.env.NODE_ENV !== "production";
-const DEV_TTL_MS = 10 * 60 * 1000;
-const devCodes = new Map<string, { code: string; expiresAt: number; tries: number }>();
 
-export type CodeSent = { ok: true; devCode?: string } | { ok: false; reason: string };
-export type CodeChecked = { ok: true } | { ok: false; reason: string };
+/* Production signs with the service's secret key. A development server with
+   none makes one that lasts until it restarts. */
+const configured = secretKey(process.env);
+const KEY = configured ? codeKey(configured) : DEV ? codeKey(randomBytes(32)) : null;
 
-async function twilio(path: string, body: Record<string, string>) {
-  const res = await fetch(`https://verify.twilio.com/v2/Services/${SERVICE_SID}/${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${API_KEY_SID}:${API_KEY_SECRET}`).toString("base64")}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams(body),
-  });
-  return { status: res.status, payload: (await res.json().catch(() => null)) as Record<string, unknown> | null };
-}
+export type CodeSent = { ok: true; token: string; devCode?: string } | { ok: false; reason: string };
+
+const UNAVAILABLE = "Codes can't be sent right now. Sign in with Google.";
+const NOT_SENT = "The code could not be sent. Try again in a minute.";
 
 export async function sendEmailCode(email: string): Promise<CodeSent> {
-  if (!isEmailCodeConfigured()) {
-    if (!DEV) return { ok: false, reason: "Codes can't be sent right now. Sign in with Google." };
-    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-    devCodes.set(email, { code, expiresAt: Date.now() + DEV_TTL_MS, tries: 0 });
-    return { ok: true, devCode: code };
-  }
+  if (!KEY) return { ok: false, reason: UNAVAILABLE };
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const token = makeCodeToken(email, code, KEY);
+
+  if (!API_KEY) return DEV ? { ok: true, token, devCode: code } : { ok: false, reason: UNAVAILABLE };
+
+  const tail = `It works for ${CODE_MINUTES} minutes. If you did not ask for it, ignore this email.`;
   try {
-    const { status, payload } = await twilio("Verifications", { To: email, Channel: "email" });
-    if (status >= 400) {
-      console.error(`[buyer sign-in] code not sent: ${String(payload?.message ?? status)}`);
-      return { ok: false, reason: "The code could not be sent. Try again in a minute." };
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: FROM,
+        to: [email],
+        ...(REPLY_TO ? { reply_to: REPLY_TO } : {}),
+        subject: "Your Butter log-in code",
+        text: `Your Butter log-in code is ${code}.\n\n${tail}`,
+        html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#11110f">
+  <p style="margin:0 0 12px;font-size:15px">Your Butter log-in code is</p>
+  <p style="margin:0 0 16px;font-size:30px;font-weight:700;letter-spacing:4px">${code}</p>
+  <p style="margin:0;font-size:13px;line-height:1.55;color:#6b6860">${tail}</p>
+</div>`,
+      }),
+    });
+    if (!res.ok) {
+      console.error(`[buyer sign-in] code not sent: ${res.status} ${(await res.text()).slice(0, 200)}`);
+      return { ok: false, reason: NOT_SENT };
     }
-    return { ok: true };
+    return { ok: true, token };
   } catch (err) {
     console.error("[buyer sign-in] code not sent", err);
-    return { ok: false, reason: "The code could not be sent. Try again in a minute." };
+    return { ok: false, reason: NOT_SENT };
   }
 }
 
-export async function checkEmailCode(email: string, code: string): Promise<CodeChecked> {
-  const wrong = { ok: false as const, reason: "That code did not work. Check it, or ask for a new one." };
-  if (!/^\d{6}$/.test(code)) return wrong;
-
-  if (!isEmailCodeConfigured()) {
-    if (!DEV) return wrong;
-    const held = devCodes.get(email);
-    if (!held || held.expiresAt < Date.now() || held.tries >= 5) return wrong;
-    held.tries += 1;
-    if (held.code !== code) return wrong;
-    devCodes.delete(email);
-    return { ok: true };
-  }
-  try {
-    const { status, payload } = await twilio("VerificationCheck", { To: email, Code: code });
-    /* 404 is a code that ran out or was already used. */
-    if (status >= 400 || payload?.status !== "approved") return wrong;
-    return { ok: true };
-  } catch (err) {
-    console.error("[buyer sign-in] code not checked", err);
-    return { ok: false, reason: "The code could not be checked. Try again in a minute." };
-  }
+/** Whether `code` is the one sent to `email` when `token` was handed out. */
+export function checkEmailCode(email: string, code: string, token: string | undefined): boolean {
+  return KEY !== null && checkCodeToken(email, code, token, KEY);
 }
