@@ -26,7 +26,7 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
   if (!found) notFound();
   const { dataset, items } = found;
 
-  const inCart = (await cartRefs(buyer.inviteId)).has(dataset.ref);
+  const inCart = (await cartRefs(buyer)).has(dataset.ref);
 
   /* Stamped over pictures and video. */
   const viewer = buyer.email;

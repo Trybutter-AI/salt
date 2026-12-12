@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { InviteError, inviteBuyer, listCartRequests, listInvites, revokeBuyer } from "../../../../lib/buyer-invites";
+import { MemberError, addMember, listCartRequests, listMembers, removeMember } from "../../../../lib/buyer-members";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,25 +17,27 @@ function refusal(req: NextRequest): NextResponse | null {
   return given.length === expected.length && timingSafeEqual(given, expected) ? null : json({ error: "Unauthorized." }, 401);
 }
 
-/** Who is invited to the buyer app, and the carts buyers have sent. */
+/** Every member of every buyer account, and the carts buyers have sent. */
 export async function GET(req: NextRequest) {
   const refused = refusal(req);
   if (refused) return refused;
   try {
-    const [invites, cartRequests] = await Promise.all([listInvites(), listCartRequests()]);
-    return json({ invites, cartRequests });
+    const [members, cartRequests] = await Promise.all([listMembers(), listCartRequests()]);
+    return json({ members, cartRequests });
   } catch (err) {
-    if (err instanceof InviteError) return json({ error: err.message }, 500);
+    if (err instanceof MemberError) return json({ error: err.message }, 500);
     throw err;
   }
 }
 
 /**
- * Butter's own changes to the invite list. One of:
+ * Butter's own changes to who is a member. One of:
  *
- *   { "invite": "ana@acme.com", "company"?: "Acme Robotics", "name"?: "Ana Diaz", "note"?: "met at CoRL" }
- *       `company` is a buyer as Butter App names it; leave it out for a prospect
- *   { "revoke": "ana@acme.com" }   takes the address off and ends its sessions
+ *   { "add": "ana@acme.com", "company"?: "Acme Robotics", "role"?: "owner", "name"?: "Ana Diaz", "note"?: "met at CoRL" }
+ *       `company` is a buyer as Butter App names it; leave it out for a prospect.
+ *       `role` is owner, admin or member, and a member when left out.
+ *       Sent again for someone already there, it changes what is given.
+ *   { "remove": "ana@acme.com" }   removes the member and ends their sessions
  */
 export async function POST(req: NextRequest) {
   const refused = refusal(req);
@@ -45,15 +47,18 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body !== "object") return json({ error: "Send a JSON object." }, 400);
 
   try {
-    if ("invite" in body) {
-      return json({ ok: true, ...(await inviteBuyer({ email: body.invite, company: body.company, name: body.name, note: body.note })) });
+    if ("add" in body) {
+      return json({
+        ok: true,
+        ...(await addMember({ email: body.add, company: body.company, name: body.name, note: body.note, role: body.role })),
+      });
     }
-    if ("revoke" in body) {
-      return (await revokeBuyer(body.revoke)) ? json({ ok: true }) : json({ error: "That address is not invited." }, 404);
+    if ("remove" in body) {
+      return (await removeMember(body.remove)) ? json({ ok: true }) : json({ error: "That address is not a member." }, 404);
     }
   } catch (err) {
-    if (err instanceof InviteError) return json({ error: err.message }, 400);
+    if (err instanceof MemberError) return json({ error: err.message }, 400);
     throw err;
   }
-  return json({ error: "Send invite or revoke." }, 400);
+  return json({ error: "Send add or remove." }, 400);
 }

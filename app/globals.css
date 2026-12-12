@@ -9219,6 +9219,16 @@ body[data-wb-rail="collapsed"] .workbench {
 .buyerRowAction {
   text-align: right;
 }
+.buyerRoleForm {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.buyerRoleForm .formSelect {
+  width: auto;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
 .buyerPanelAction {
   padding: 0.9rem 1.25rem;
   border-top: var(--hairline) solid var(--line-soft);

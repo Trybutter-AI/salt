@@ -62,7 +62,7 @@ function Row({ d, inCart }: { d: RoomDataset; inCart: boolean }) {
 /** The catalog: every dataset Butter can supply, with a sample one click in. */
 export default async function SampleRoomPage() {
   const buyer = await requireBuyer("/samples");
-  const inCart = await cartRefs(buyer.inviteId);
+  const inCart = await cartRefs(buyer);
 
   const datasets = await listRoomDatasets();
 
