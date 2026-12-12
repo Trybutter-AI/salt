@@ -29,8 +29,10 @@ export default async function MarketplaceNav() {
       </a>
       {buyer ? (
         <>
+          {/* The company the account belongs to. Someone invited with no
+              company yet is shown by their email. */}
           <span className="marketNavAccount" title={buyer.email}>
-            {buyer.name}
+            {buyer.company ?? buyer.email}
           </span>
           <form action={logOutBuyer}>
             <button type="submit" className="marketNavLogin">

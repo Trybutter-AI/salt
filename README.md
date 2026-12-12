@@ -13,9 +13,9 @@ name. Change the two together.
 
 ## Buyer app
 
-A signed-in buyer gets five sections under one row of tabs
+A signed-in buyer gets four sections under one row of tabs
 (`app/(buyer)/layout.tsx`): the sample room, their cart, SOWs and licenses,
-delivery, and assignments. Signed out, each goes to the sign-in form and back.
+and delivery. Signed out, each goes to the sign-in form and back.
 
 ### Buyer accounts
 
@@ -95,6 +95,10 @@ this table. Whoever sets a delivery up reads the details with
     node scripts/read-delivery.mjs "Acme Robotics"
 
 ### Assignments
+
+Switched off for now: the tab is gone and `/portal` addresses go to the
+sample room (`next.config.ts`), because the page reads a `sites` column the
+live database does not have. The pages and queries are kept as they were.
 
 `/portal` lists every assignment collecting for the company, the site each is
 recorded at, and the footage that has landed so far.

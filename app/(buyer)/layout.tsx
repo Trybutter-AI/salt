@@ -14,7 +14,7 @@ export default async function BuyerAppLayout({ children }: { children: React.Rea
 
   return (
     <>
-      {buyer && <BuyerTabs cart={cart} company={buyer.company} />}
+      {buyer && <BuyerTabs cart={cart} />}
       {children}
     </>
   );
