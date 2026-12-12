@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import AuthProviderButtons from "../components/auth/AuthProviderButtons";
 import BuyerLoginForm from "../components/BuyerLoginForm";
 import { verifyBuyerSession } from "../../lib/buyer-auth";
 import { isGoogleAuthConfigured } from "../../lib/auth/google";
@@ -45,14 +46,7 @@ export default async function MarketplaceLoginPage({
         </p>
       )}
 
-      {isGoogleAuthConfigured() && (
-        <>
-          <a href={`/auth/google?next=${encodeURIComponent(safeNext)}`} className="formBtn formBtnGoogle">
-            Continue with Google
-          </a>
-          <p className="formOr">or</p>
-        </>
-      )}
+      {isGoogleAuthConfigured() && <AuthProviderButtons next={safeNext} />}
 
       <BuyerLoginForm next={safeNext} />
 

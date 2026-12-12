@@ -9245,18 +9245,6 @@ body[data-wb-rail="collapsed"] .workbench {
   opacity: 0.6;
   cursor: default;
 }
-.formBtnGoogle {
-  text-decoration: none;
-  background: transparent;
-  border-color: var(--blue);
-  justify-content: center;
-}
-.formOr {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  opacity: 0.6;
-  margin: 1.1rem 0;
-}
 @media (max-width: 780px) {
   .buyerTabs {
     padding: 0 1.25rem;
