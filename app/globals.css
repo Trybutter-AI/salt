@@ -9358,8 +9358,39 @@ body[data-wb-rail="collapsed"] .workbench {
   padding-right: 2.5rem !important;
   white-space: nowrap;
 }
+/* A row's action cell. The button's hit area is stretched over the whole
+   cell, and the cell itself turns yellow, so the block is as tall as the
+   row whatever the row holds. */
 .buyerRowAction {
-  text-align: right;
+  position: relative;
+  text-align: center;
+  white-space: nowrap;
+}
+.wbTable td.buyerRowAction,
+.buyerList td.buyerRowAction:last-child {
+  padding: 0 0.9rem !important;
+}
+.buyerRowAction .formLinkBtn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.buyerRowAction:has(.formLinkBtn:hover:not(:disabled)),
+.buyerRowAction:has(.formLinkBtn:focus-visible) {
+  background: rgba(250, 224, 156, 0.6);
+}
+.buyerPage .buyerRowAction .formLinkBtn,
+.buyerPage .buyerRowAction .formLinkBtn:hover,
+.buyerPage .buyerRowAction .formLinkBtn:focus-visible {
+  padding: 0;
+  background: none;
+}
+.buyerRowAction:has(.formLinkBtn:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.buyerPage .buyerRowAction .formLinkBtn:focus-visible {
+  outline: none;
 }
 .buyerPanelAction {
   margin: -0.75rem 0 1.75rem;
