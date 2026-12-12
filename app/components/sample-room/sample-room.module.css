@@ -154,12 +154,22 @@ a.row:focus-visible {
 .crumb span {
   opacity: 0.6;
 }
+/* The dataset's id above its title: small capitals, the same as the labels
+   over the facts below. No box. */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  margin: 0;
+}
 .headline {
   font-size: clamp(1.7rem, 3.2vw, 2.25rem);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.12;
-  margin: 0.9rem 0 0;
+  margin: 0.5rem 0 0;
   max-width: 24ch;
 }
 .lede {
