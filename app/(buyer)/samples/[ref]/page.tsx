@@ -50,9 +50,7 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
           <span>{dataset.field}</span>
         </nav>
 
-        <div className={styles.tags}>
-          <span className={`${styles.tag} ${styles.tagRef}`}>{dataset.ref}</span>
-        </div>
+        <p className={styles.eyebrow}>{dataset.ref}</p>
         <h1 className={styles.headline}>{dataset.title}</h1>
         {dataset.description && <p className={styles.lede}>{dataset.description}</p>}
 
