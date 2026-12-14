@@ -25,7 +25,10 @@ export default async function MarketplacePage({
   return (
     <main>
       <header className="marketTop">
-        <h1 className="marketTopHeadline">Data provenance and diverse data</h1>
+        <h1 className="marketTopHeadline">
+          <span>Direct from source</span>
+          <span>Diverse data</span>
+        </h1>
         <dl className="marketTotals">
           {TOTALS.map((total) => (
             <div key={total.label}>

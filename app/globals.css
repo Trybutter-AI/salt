@@ -9129,6 +9129,9 @@ body[data-wb-rail="collapsed"] .workbench {
   letter-spacing: -0.035em;
   line-height: 1.05;
 }
+.marketTopHeadline span {
+  display: block;
+}
 .marketTotals {
   display: flex;
   flex-wrap: wrap;

@@ -114,12 +114,12 @@ const ON_REQUEST: Business[] = [
 export const BUSINESSES: Business[] = [...RECORDED.slice(0, 3), ...ON_REQUEST, ...RECORDED.slice(3)];
 
 
-/* What the cameras can record, not what has been uploaded: 64 cameras at
-   2.5 hours a day over 20 days is 3,200 hours. */
-const MONTHLY_CAPACITY = "3,000+";
+/* Hours of footage the businesses upload to Butter in a month. The figure is
+   the owner's, given on 2026-12-14; it is not computed from the listings. */
+const MONTHLY_UPLOADED = "3,000";
 
 export const TOTALS = [
-  { value: MONTHLY_CAPACITY, label: "Hours a month capacity" },
+  { value: MONTHLY_UPLOADED, label: "Hours a month uploaded to Butter" },
   { value: String(RECORDED.length), label: "Businesses recording" },
 ];
 
