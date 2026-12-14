@@ -949,3 +949,17 @@ test("asking twice for the same samples records one request", async () => {
   assert.match(body, /saved\.filter\(\(ref\) => !before\.has\(ref\)\)/);
   assert.ok(body.indexOf("if (refs.length === 0) return true") < body.indexOf("INSERT INTO buyer_cart_requests"), "the check comes before the INSERT");
 });
+
+/**
+ * A picture must never leave as it is stored: the media route sends pictures
+ * only through the stamp, and a failure sends nothing.
+ */
+test("a sample picture is only ever sent stamped", async () => {
+  const route = await readFile(path.join(ROOT, "app", "(buyer)", "samples", "media", "[id]", "route.ts"), "utf8");
+  const redirect = route.indexOf("NextResponse.redirect(");
+  const guard = route.indexOf('if (file.kind !== "image")');
+  assert.ok(guard > 0 && redirect > guard && route.indexOf("stampImage(") > redirect, "only audio and video reach the bucket link");
+  assert.equal(route.split("NextResponse.redirect(").length, 2, "one redirect, inside that guard");
+  const viewer = await readFile(path.join(ROOT, "app", "components", "sample-room", "RoomMedia.tsx"), "utf8");
+  assert.doesNotMatch(viewer, /createPresignedDownloadUrl|amazonaws|storage/);
+});

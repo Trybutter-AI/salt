@@ -191,6 +191,10 @@ a.row:focus-visible {
   align-items: baseline;
   gap: 1.1rem;
 }
+.download {
+  margin: 0.9rem 0 0;
+  font-size: 0.9rem;
+}
 .add {
   font: inherit;
   font-weight: 700;
@@ -347,22 +351,14 @@ a.row:focus-visible {
   max-width: 100%;
   height: auto;
 }
-.largeMark {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.9rem;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: #fff;
-  opacity: 0.6;
-  text-shadow: 0 0 3px #000;
-  mix-blend-mode: difference;
-  pointer-events: none;
-}
-.largeClose {
+.largeActions {
   position: fixed;
   top: 0.9rem;
   right: 1.25rem;
+  display: flex;
+  gap: 0.6rem;
+}
+.largeAction {
   font: inherit;
   font-size: 0.88rem;
   color: #fff;
@@ -370,6 +366,10 @@ a.row:focus-visible {
   border: var(--hairline) solid rgba(255, 255, 255, 0.5);
   padding: 0.4rem 0.8rem;
   cursor: pointer;
+  text-decoration: none;
+}
+.largeAction:hover {
+  border-color: #fff;
 }
 
 .audio {

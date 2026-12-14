@@ -123,10 +123,15 @@ Who a dataset comes from is not shown, not read, and never copied into the
 index, so typing a source's name retrieves nothing. Nothing removed is
 indexed, and no file whose upload never arrived.
 
-`/samples/[ref]` is one dataset and its samples. `/samples/media/[id]` checks
-the session and redirects to a bucket link signed for an hour. The buyer's
-email is drawn over pictures and video, so a screenshot says whose account it
-came from.
+`/samples/[ref]` is one dataset and its samples. `/samples/media/[id]` checks the session. A picture is never sent as it is
+stored: the server reads the original, stamps a copy with "BUTTER" and the
+buyer's email across the whole picture (`lib/watermark.mjs`), and sends the
+copy, so a saved file or a crop still says whose account it came from. The
+original stays in the bucket, untouched. `?download=1` sends the stamped copy
+as a file, and `/samples/[ref]/pdf` is a dataset's pictures as one stamped
+PDF, a page each. If a picture cannot be stamped, nothing is sent. Audio and
+video are a redirect to a bucket link signed for an hour and carry no stamp
+in the file; video has the buyer's email drawn over it on the page.
 
 ### Sample room
 
