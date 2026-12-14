@@ -134,7 +134,7 @@ came from.
 button in the chat or on a dataset's page. The list belongs to the account,
 so everyone on it sees and sends the same one; someone with no account yet
 has a list of their own. They can send it to Butter: that records the request (`buyer_cart_requests`)
-and empties the list. Nothing is bought or priced there, and nothing is
+and leaves the room as it is. Nothing is bought or priced there, and nothing is
 emailed; Butter reads requests from the operator route. The tables are still
 named for the cart this used to be. Footage collected for the buyer's company
 is not listed here; `/samples/footage/[fileId]` is only the gate in front of
