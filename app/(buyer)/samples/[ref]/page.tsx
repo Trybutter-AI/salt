@@ -82,11 +82,6 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
             </button>
           )}
         </form>
-        {inCart && (
-          <Link href="/samples" className={styles.link}>
-            Sample room
-          </Link>
-        )}
       </div>
 
       <dl className={styles.facts}>
