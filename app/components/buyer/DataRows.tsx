@@ -19,9 +19,12 @@ export type DataRow = {
   amount: string;
   format: string;
   action?: React.ReactNode;
+  /** A second control, in a column of its own before the first. Each cell holds one. */
+  before?: React.ReactNode;
 };
 
 export default function DataRows({ rows }: { rows: DataRow[] }) {
+  const two = rows.some((row) => row.before !== undefined);
   return (
     <table className="wbTable buyerList">
       <thead>
@@ -30,6 +33,7 @@ export default function DataRows({ rows }: { rows: DataRow[] }) {
           <th scope="col">Detail</th>
           <th scope="col">Amount</th>
           <th scope="col">Format</th>
+          {two && <th scope="col" />}
           <th scope="col" />
         </tr>
       </thead>
@@ -55,6 +59,7 @@ export default function DataRows({ rows }: { rows: DataRow[] }) {
             </td>
             <td className="wbMono">{row.amount}</td>
             <td className="wbMono">{row.format}</td>
+            {two && <td className="buyerRowAction">{row.before}</td>}
             <td className="buyerRowAction">{row.action}</td>
           </tr>
         ))}

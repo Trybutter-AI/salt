@@ -186,6 +186,11 @@ a.row:focus-visible {
   margin: 1.4rem 0 0;
   font-size: 0.9rem;
 }
+.cartForm {
+  display: flex;
+  align-items: baseline;
+  gap: 1.1rem;
+}
 .download {
   margin: 0.9rem 0 0;
   font-size: 0.9rem;

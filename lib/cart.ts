@@ -59,16 +59,33 @@ export async function removeFromCart(holder: CartHolder, rawRef: string): Promis
   await sql`DELETE FROM buyer_cart_items c WHERE ${held(holder)} AND c.dataset_ref = ${rawRef.trim().toUpperCase()}`;
 }
 
+/** Every dataset this holder has asked Butter for a clean copy of, in any request. */
+export async function requestedRefs(holder: CartHolder): Promise<Set<string>> {
+  if (!sql) return new Set();
+  const rows = await sql<{ ref: string }[]>`
+    SELECT DISTINCT unnest(c.dataset_refs) AS ref FROM buyer_cart_requests c WHERE ${held(holder)}
+  `;
+  return new Set(rows.map((r) => r.ref));
+}
+
 /**
- * Asks Butter for everything saved in the Sample room. The room is left as
- * it is: a request is a message to Butter, and the samples a buyer saved are
- * still theirs to look at afterwards. Whether there was anything to send.
+ * Asks Butter for a clean copy of what is saved in the Sample room: the
+ * samples there are stamped with the viewer's address, and this is how a
+ * buyer asks for the files without it. `only` asks for that one sample;
+ * left out, it is every saved sample. The room is left as it is: a request
+ * is a message to Butter, and the samples are still the buyer's to look at.
+ * A sample already asked for is not asked for again, so pressing twice
+ * records one request. Whether there was anything saved to ask for.
  */
-export async function sendCart(holder: CartHolder, rawNote: string): Promise<boolean> {
+export async function sendCart(holder: CartHolder, rawNote: string, only?: string): Promise<boolean> {
   if (!sql) return false;
-  const refs = (await listCart(holder)).map((line) => line.ref);
-  if (refs.length === 0) return false;
+  const one = only?.trim().toUpperCase();
+  const saved = (await listCart(holder)).map((line) => line.ref).filter((ref) => !one || ref === one);
+  if (saved.length === 0) return false;
   const note = rawNote.trim().slice(0, MAX_NOTE) || null;
+  const before = await requestedRefs(holder);
+  const refs = saved.filter((ref) => !before.has(ref));
+  if (refs.length === 0) return true;
   await sql`
     INSERT INTO buyer_cart_requests (member_id, buyer_id, dataset_refs, note)
     VALUES (${holder.memberId}, ${holder.buyerId}, ${refs}, ${note})

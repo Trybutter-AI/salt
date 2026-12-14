@@ -913,6 +913,44 @@ test("sending a request leaves the Sample room as it is", async () => {
 });
 
 /**
+ * With the room left as it is, a second press would file the same request
+ * again. A sample already asked for is left out, and nothing is recorded
+ * when none are left.
+ */
+test("asking twice for the same samples records one request", async () => {
+  await migrate();
+  await seedRoom();
+  const [memories] = await sql`SELECT id FROM buyers WHERE lower(name) = 'memories.ai'`;
+  const ana = { memberId: await invite("ana@memories.test", memories.id), buyerId: memories.id };
+  await addToCart(ana, "BTR-001");
+  await addToCart(ana, "BTR-004");
+
+  /* Mirrors `requestedRefs` and `sendCart` in lib/cart.ts. */
+  const asked = async () =>
+    (await sql`SELECT DISTINCT unnest(c.dataset_refs) AS ref FROM buyer_cart_requests c WHERE ${held(ana)}`).map((r) => r.ref).sort();
+  const send = async (only) => {
+    const saved = (await listCart(ana)).filter((ref) => !only || ref === only);
+    const before = await asked();
+    const refs = saved.filter((ref) => !before.includes(ref));
+    if (refs.length === 0) return;
+    await sql`INSERT INTO buyer_cart_requests (member_id, buyer_id, dataset_refs) VALUES (${ana.memberId}, ${ana.buyerId}, ${refs})`;
+  };
+
+  await send("BTR-001");
+  await send("BTR-001");
+  assert.deepEqual(await asked(), ["BTR-001"], "one sample, asked for from its row");
+  await send();
+  await send();
+  const rows = await sql`SELECT dataset_refs FROM buyer_cart_requests c WHERE ${held(ana)} ORDER BY c.id`;
+  assert.deepEqual(rows.map((r) => r.dataset_refs), [["BTR-001"], ["BTR-004"]], "asking for all sends only what is new, once");
+
+  const source = await readFile(path.join(ROOT, "lib", "cart.ts"), "utf8");
+  const body = source.slice(source.indexOf("export async function sendCart"), source.indexOf("export async function listSentCarts"));
+  assert.match(body, /saved\.filter\(\(ref\) => !before\.has\(ref\)\)/);
+  assert.ok(body.indexOf("if (refs.length === 0) return true") < body.indexOf("INSERT INTO buyer_cart_requests"), "the check comes before the INSERT");
+});
+
+/**
  * A picture must never leave as it is stored: the media route sends pictures
  * only through the stamp, and a failure sends nothing.
  */

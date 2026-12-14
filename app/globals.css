@@ -9359,6 +9359,13 @@ body[data-wb-rail="collapsed"] .workbench {
 .buyerForm .formFooter {
   margin-top: 0;
 }
+/* What pressing the button did is said beside it, not at the far edge. */
+.buyerForm .formFooter {
+  justify-content: flex-start;
+}
+.buyerForm .formMsg {
+  text-align: left;
+}
 .wbTable th.buyerHours,
 .wbTable td.buyerHours {
   text-align: right;

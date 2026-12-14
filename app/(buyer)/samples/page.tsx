@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import DataRows, { type DataRow } from "../../components/buyer/DataRows";
 import SendCartForm from "../../components/buyer/SendCartForm";
-import { removeFromCartAction } from "../../actions/cart";
+import { removeFromCartAction, requestSampleAction } from "../../actions/cart";
 import { requireBuyer } from "../../../lib/buyer-portal";
-import { listCart, listSentCarts } from "../../../lib/cart";
+import { listCart, listSentCarts, requestedRefs } from "../../../lib/cart";
 import { listRoomDatasets } from "../../../lib/sample-room";
 import { day } from "../../../lib/format";
 
@@ -19,14 +19,16 @@ export const dynamic = "force-dynamic";
 const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");
 
 /**
- * The buyer's own room: the samples they saved from the chat. Under it,
- * sending the saved samples to Butter, and what was sent before.
+ * The buyer's own room: the samples they saved from the chat. Each row asks
+ * Butter for a clean copy of that sample; the button under the list asks for
+ * all of them. Under it, what was asked for before.
  */
 export default async function SampleRoomPage() {
   const buyer = await requireBuyer("/samples");
-  const [lines, sent, catalog] = await Promise.all([
+  const [lines, sent, asked, catalog] = await Promise.all([
     listCart(buyer),
     listSentCarts(buyer),
+    requestedRefs(buyer),
     listRoomDatasets(),
   ]);
 
@@ -35,6 +37,9 @@ export default async function SampleRoomPage() {
     catalog.filter((d) => d.ref === line.ref),
   );
 
+  /* Every saved sample has been asked for: nothing new to send. */
+  const requested = saved.every((d) => asked.has(d.ref));
+
   const rows: DataRow[] = saved.map((d) => ({
     key: `sample-${d.ref}`,
     name: d.title,
@@ -42,6 +47,17 @@ export default async function SampleRoomPage() {
     detail: join(d.ref, d.geography),
     amount: d.onHand || "Not stated",
     format: d.format || "Not stated",
+    /* A clean copy of this one sample: the files without the viewer's address stamped on them. */
+    before: asked.has(d.ref) ? (
+      <span className="formMsg-success">Requested</span>
+    ) : (
+      <form action={requestSampleAction}>
+        <input type="hidden" name="ref" value={d.ref} />
+        <button type="submit" className="formLinkBtn">
+          Request
+        </button>
+      </form>
+    ),
     action: (
       <form action={removeFromCartAction}>
         <input type="hidden" name="ref" value={d.ref} />
@@ -65,7 +81,7 @@ export default async function SampleRoomPage() {
         <DataRows rows={rows} />
       )}
 
-      {saved.length > 0 && <SendCartForm />}
+      {saved.length > 0 && <SendCartForm requested={requested} />}
 
       {sent.length > 0 && (
         <>
