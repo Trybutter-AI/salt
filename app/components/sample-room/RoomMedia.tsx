@@ -13,7 +13,16 @@ import styles from "./sample-room.module.css";
  * A picture opens large when clicked: most are pages of text, which nobody
  * can read at the size of a tile.
  */
-export default function RoomMedia({ item, viewer }: { item: Pick<RoomItem, "id" | "kind" | "title">; viewer: string }) {
+export default function RoomMedia({
+  item,
+  viewer,
+  originals = false,
+}: {
+  item: Pick<RoomItem, "id" | "kind" | "title">;
+  viewer: string;
+  /** The account may keep this dataset's files unstamped. */
+  originals?: boolean;
+}) {
   const src = `/samples/media/${item.id}`;
   const block = (e: React.SyntheticEvent) => e.preventDefault();
   const [large, setLarge] = useState(false);
@@ -87,6 +96,11 @@ export default function RoomMedia({ item, viewer }: { item: Pick<RoomItem, "id" 
             <a href={`${src}?download=1`} download className={styles.largeAction} onClick={(e) => e.stopPropagation()}>
               Download
             </a>
+            {originals && (
+              <a href={`${src}?original=1`} download className={styles.largeAction} onClick={(e) => e.stopPropagation()}>
+                Original
+              </a>
+            )}
             <button type="button" className={styles.largeAction} autoFocus>
               Close
             </button>

@@ -80,13 +80,13 @@ export async function getRoomDataset(
   return { dataset, items: rows.map((r) => ({ ...r, id: Number(r.id) })) };
 }
 
-export type RoomObject = { objectKey: string; contentType: string; kind: RoomItemKind; title: string };
+export type RoomObject = { objectKey: string; contentType: string; kind: RoomItemKind; title: string; filename: string; datasetRef: string };
 
 /** Where one sample's file is kept, or null if it is not in the room. */
 export async function getRoomObject(id: number): Promise<RoomObject | null> {
   if (!sql || !Number.isInteger(id) || id <= 0) return null;
   const [row] = await sql<RoomObject[]>`
-    SELECT i.object_key AS "objectKey", i.content_type AS "contentType", i.kind, i.title
+    SELECT i.object_key AS "objectKey", i.content_type AS "contentType", i.kind, i.title, i.filename, d.ref AS "datasetRef"
     FROM sample_room_items i
     JOIN sample_room_datasets d ON d.id = i.dataset_id AND d.removed_at IS NULL
     WHERE i.id = ${id} AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
@@ -105,4 +105,18 @@ export async function listRoomPictures(rawRef: string): Promise<{ title: string;
     WHERE d.ref = ${ref} AND i.kind = 'image' AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
     ORDER BY i.position, i.id
   `;
+}
+
+/** Every file of a dataset in the order shown, for the download of its originals. */
+export async function listRoomFiles(rawRef: string): Promise<{ filename: string; objectKey: string; sizeBytes: number | null }[]> {
+  const ref = rawRef.trim().toUpperCase();
+  if (!sql || !REF_RE.test(ref)) return [];
+  const rows = await sql<{ filename: string; objectKey: string; sizeBytes: string | null }[]>`
+    SELECT i.filename, i.object_key AS "objectKey", i.size_bytes AS "sizeBytes"
+    FROM sample_room_items i
+    JOIN sample_room_datasets d ON d.id = i.dataset_id AND d.removed_at IS NULL
+    WHERE d.ref = ${ref} AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
+    ORDER BY i.position, i.id
+  `;
+  return rows.map((r) => ({ ...r, sizeBytes: r.sizeBytes === null ? null : Number(r.sizeBytes) }));
 }

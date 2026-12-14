@@ -89,6 +89,7 @@ test("applies to an empty database", async () => {
     "buyer_delivery_endpoints",
     "buyer_interest",
     "buyer_members",
+    "buyer_original_access",
     "buyer_payments",
     "buyer_sessions",
     "buyers",
@@ -956,10 +957,24 @@ test("asking twice for the same samples records one request", async () => {
  */
 test("a sample picture is only ever sent stamped", async () => {
   const route = await readFile(path.join(ROOT, "app", "(buyer)", "samples", "media", "[id]", "route.ts"), "utf8");
-  const redirect = route.indexOf("NextResponse.redirect(");
   const guard = route.indexOf('if (file.kind !== "image")');
-  assert.ok(guard > 0 && redirect > guard && route.indexOf("stampImage(") > redirect, "only audio and video reach the bucket link");
-  assert.equal(route.split("NextResponse.redirect(").length, 2, "one redirect, inside that guard");
+  assert.ok(guard > 0 && route.lastIndexOf("NextResponse.redirect(") > guard && route.indexOf("stampImage(") > guard, "past the original check, only audio and video reach the bucket link");
+  assert.equal(route.split("NextResponse.redirect(").length, 3, "two redirects: audio and video, and an original for an account allowed it");
+  const original = route.indexOf('searchParams.get("original") === "1"');
+  const allowed = route.indexOf("if (!(await mayDownloadOriginals(buyer, file.datasetRef))) return gone();");
+  assert.ok(original > 0 && allowed > original && allowed < route.indexOf("NextResponse.redirect("), "the original is refused before any link is made");
   const viewer = await readFile(path.join(ROOT, "app", "components", "sample-room", "RoomMedia.tsx"), "utf8");
   assert.doesNotMatch(viewer, /createPresignedDownloadUrl|amazonaws|storage/);
+});
+
+test("originals are off until Butter opens a dataset to an account", async () => {
+  await migrate();
+  const cols = await sql`SELECT column_name FROM information_schema.columns WHERE table_name = 'buyer_original_access'`;
+  assert.deepEqual(cols.map((c) => c.column_name).sort(), ["buyer_id", "dataset_ref", "granted_at", "note"]);
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM buyer_original_access`;
+  assert.equal(n, 0, "nobody has it by default");
+  const zipRoute = await readFile(path.join(ROOT, "app", "(buyer)", "samples", "[ref]", "originals", "route.ts"), "utf8");
+  assert.ok(zipRoute.indexOf("mayDownloadOriginals(buyer, found.dataset.ref)") < zipRoute.indexOf("zipStream("), "checked before a byte is read");
+  const access = await readFile(path.join(ROOT, "lib", "original-access.ts"), "utf8");
+  assert.match(access, /buyer\.buyerId === null/, "a person with no account never has it");
 });

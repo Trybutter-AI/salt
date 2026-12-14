@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifyBuyerSession } from "../../../../../lib/buyer-auth";
 import { emailDomain } from "../../../../../lib/auth/kyb";
 import { captureServerEvent } from "../../../../../lib/posthog-server";
+import { mayDownloadOriginals } from "../../../../../lib/original-access";
 import { readOriginal } from "../../../../../lib/sample-files";
 import { getRoomObject } from "../../../../../lib/sample-room";
 import { createPresignedDownloadUrl, isStorageConfigured } from "../../../../../lib/storage";
@@ -16,7 +17,9 @@ import { fileStem, stampImage } from "../../../../../lib/watermark.mjs";
  * stamps a copy with "BUTTER" and the buyer's email across it, and sends the
  * copy; the original stays in the bucket. `?w=` asks for a narrower copy, for
  * a tile. `?download=1` sends it as a file to keep. If a picture cannot be
- * stamped nothing is sent.
+ * stamped nothing is sent. The one way a picture leaves unstamped is
+ * `?original=1`, a download for an account Butter has opened that dataset's
+ * originals to (`lib/original-access`).
  *
  * Audio and video are a redirect to a bucket link that runs out in an hour,
  * long enough to play a sample through: a player that seeks comes back to
@@ -38,6 +41,23 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const file = /^\d{1,15}$/.test(id) ? await getRoomObject(Number(id)) : null;
   if (!file || !isStorageConfigured(file.objectKey)) return gone();
+
+  /* The file as it is stored, to keep: only where Butter has opened this dataset's originals to the account. */
+  if (req.nextUrl.searchParams.get("original") === "1") {
+    if (!(await mayDownloadOriginals(buyer, file.datasetRef))) return gone();
+    await captureServerEvent(`buyer:${buyer.email}`, "buyer_original_downloaded", {
+      item_id: Number(id),
+      dataset_ref: file.datasetRef,
+      kind: file.kind,
+      email_domain: emailDomain(buyer.email),
+    });
+    const original = await createPresignedDownloadUrl(file.objectKey, 300, {
+      disposition: "attachment",
+      filename: file.filename,
+      contentType: file.contentType,
+    });
+    return NextResponse.redirect(original, { status: 302, headers: NO_STORE });
+  }
 
   if (file.kind !== "image") {
     const url = await createPresignedDownloadUrl(file.objectKey, LINK_SECONDS, {
