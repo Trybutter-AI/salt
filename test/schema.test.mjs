@@ -911,3 +911,27 @@ test("sending a request leaves the Sample room as it is", async () => {
   assert.match(body, /INSERT INTO buyer_cart_requests/);
   assert.doesNotMatch(body, /DELETE/);
 });
+
+/**
+ * With the room left as it is, a second press would file the same request
+ * again. The page shows the room as requested instead, and the send itself
+ * stops before the INSERT when the last request named the same datasets.
+ */
+test("asking twice for the same samples records one request", async () => {
+  const source = await readFile(path.join(ROOT, "lib", "cart.ts"), "utf8");
+  const body = source.slice(source.indexOf("export async function sendCart"), source.indexOf("export async function listSentCarts"));
+  const guard = body.indexOf("sameDatasets(last.datasets, refs)) return true");
+  assert.ok(guard > 0 && guard < body.indexOf("INSERT INTO buyer_cart_requests"), "the check comes before the INSERT");
+
+  /* Mirrors `sameDatasets` in lib/cart.ts. */
+  const same = (a, b) => {
+    const seen = new Set(a);
+    return seen.size === new Set(b).size && b.every((ref) => seen.has(ref));
+  };
+  assert.ok(same(["BTR-001", "BTR-004"], ["BTR-004", "BTR-001"]), "order does not matter");
+  assert.ok(!same(["BTR-001"], ["BTR-001", "BTR-004"]), "a sample saved since is something new to ask for");
+  assert.ok(!same(["BTR-001", "BTR-004"], ["BTR-001"]), "and so is one removed");
+
+  const page = await readFile(path.join(ROOT, "app", "(buyer)", "samples", "page.tsx"), "utf8");
+  assert.match(page, /<SendCartForm requested=\{requested\} \/>/);
+});

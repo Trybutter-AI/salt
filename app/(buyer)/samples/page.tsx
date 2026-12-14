@@ -4,7 +4,7 @@ import DataRows, { type DataRow } from "../../components/buyer/DataRows";
 import SendCartForm from "../../components/buyer/SendCartForm";
 import { removeFromCartAction } from "../../actions/cart";
 import { requireBuyer } from "../../../lib/buyer-portal";
-import { listCart, listSentCarts } from "../../../lib/cart";
+import { listCart, listSentCarts, sameDatasets } from "../../../lib/cart";
 import { listRoomDatasets } from "../../../lib/sample-room";
 import { day } from "../../../lib/format";
 
@@ -34,6 +34,14 @@ export default async function SampleRoomPage() {
   const saved = lines.flatMap((line) =>
     catalog.filter((d) => d.ref === line.ref),
   );
+
+  /* The room as it stands is what Butter was last asked for: nothing new to send. */
+  const requested =
+    sent.length > 0 &&
+    sameDatasets(
+      sent[0].datasets,
+      lines.map((line) => line.ref),
+    );
 
   const rows: DataRow[] = saved.map((d) => ({
     key: `sample-${d.ref}`,
@@ -65,7 +73,7 @@ export default async function SampleRoomPage() {
         <DataRows rows={rows} />
       )}
 
-      {saved.length > 0 && <SendCartForm />}
+      {saved.length > 0 && <SendCartForm requested={requested} />}
 
       {sent.length > 0 && (
         <>
