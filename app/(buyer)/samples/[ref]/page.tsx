@@ -5,8 +5,8 @@ import RoomMedia from "../../../components/sample-room/RoomMedia";
 import styles from "../../../components/sample-room/sample-room.module.css";
 import { requireBuyer } from "../../../../lib/buyer-portal";
 import { getRoomDataset } from "../../../../lib/sample-room";
-import { cartRefs } from "../../../../lib/cart";
-import { addToCartAction, removeFromCartAction } from "../../../actions/cart";
+import { cartRefs, requestedRefs } from "../../../../lib/cart";
+import { addToCartAction, removeFromCartAction, requestSampleAction } from "../../../actions/cart";
 import { clock, fileCount, playback } from "../../../../lib/sample-room-format";
 
 export const metadata: Metadata = {
@@ -26,7 +26,9 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
   if (!found) notFound();
   const { dataset, items } = found;
 
-  const inCart = (await cartRefs(buyer)).has(dataset.ref);
+  const [saved, asked] = await Promise.all([cartRefs(buyer), requestedRefs(buyer)]);
+  const inCart = saved.has(dataset.ref);
+  const requested = asked.has(dataset.ref);
 
   /* Stamped over pictures and video. */
   const viewer = buyer.email;
@@ -53,24 +55,39 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
       <h1 className={styles.headline}>{dataset.title}</h1>
       {dataset.description && <p className={styles.lede}>{dataset.description}</p>}
 
-      <form action={inCart ? removeFromCartAction : addToCartAction} className={styles.cart}>
-        <input type="hidden" name="ref" value={dataset.ref} />
-        {inCart ? (
-          <>
-            <span className={styles.mono}>Saved</span>
-            <button type="submit" className="formLinkBtn">
-              Remove
-            </button>
-            <Link href="/samples" className={styles.link}>
-              Sample room
-            </Link>
-          </>
+      {/* Request asks Butter for a clean copy: these files without the viewer's address stamped on them. */}
+      <div className={styles.cart}>
+        {requested ? (
+          <span className="formMsg-success">Requested</span>
         ) : (
-          <button type="submit" className="buyerBtn">
-            Save
-          </button>
+          <form action={requestSampleAction}>
+            <input type="hidden" name="ref" value={dataset.ref} />
+            <button type="submit" className="buyerBtn">
+              Request
+            </button>
+          </form>
         )}
-      </form>
+        <form action={inCart ? removeFromCartAction : addToCartAction} className={styles.cartForm}>
+          <input type="hidden" name="ref" value={dataset.ref} />
+          {inCart ? (
+            <>
+              <span className={styles.mono}>Saved</span>
+              <button type="submit" className="formLinkBtn">
+                Remove
+              </button>
+            </>
+          ) : (
+            <button type="submit" className="formLinkBtn">
+              Save
+            </button>
+          )}
+        </form>
+        {inCart && (
+          <Link href="/samples" className={styles.link}>
+            Sample room
+          </Link>
+        )}
+      </div>
 
       <dl className={styles.facts}>
         {facts

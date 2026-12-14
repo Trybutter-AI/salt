@@ -133,10 +133,12 @@ came from.
 `/samples` is the buyer's own room: the datasets they kept with the Save
 button in the chat or on a dataset's page. The list belongs to the account,
 so everyone on it sees and sends the same one; someone with no account yet
-has a list of their own. They can send it to Butter: that records the request (`buyer_cart_requests`)
-and leaves the room as it is. Once sent, the button rests beside the word
-"Requested" until a sample is saved or removed, and sending the same list twice
-records one request. Nothing is bought or priced there, and nothing is
+has a list of their own. Samples are shown stamped with the viewer's address;
+**Request** asks Butter for a clean copy. It sits on each row of the room and on
+a sample's own page (where it also saves the sample), and a button under the
+list asks for every saved sample at once. A request is a row in
+`buyer_cart_requests` naming the samples, and leaves the room as it is. A
+sample asked for once shows "Requested" and is not asked for again. Nothing is bought or priced there, and nothing is
 emailed; Butter reads requests from the operator route. The tables are still
 named for the cart this used to be. Footage collected for the buyer's company
 is not listed here; `/samples/footage/[fileId]` is only the gate in front of

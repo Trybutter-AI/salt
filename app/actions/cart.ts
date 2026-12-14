@@ -27,6 +27,16 @@ export async function removeFromCartAction(formData: FormData): Promise<void> {
   refresh();
 }
 
+/** Asks for a clean copy of one sample. Pressed on a sample not yet saved, it saves it too, so the room shows what was asked for. */
+export async function requestSampleAction(formData: FormData): Promise<void> {
+  const buyer = await verifyBuyerSession();
+  if (!buyer) return;
+  const ref = formData.get("ref")?.toString() ?? "";
+  await addToCart(buyer, ref);
+  if (await sendCart(buyer, "", ref)) await captureServerEvent(`buyer:${buyer.email}`, "buyer_cart_sent", { samples: 1 });
+  refresh();
+}
+
 export type SendCartState = { status: "idle" | "sent" | "error"; message?: string };
 
 export async function sendCartAction(_prev: SendCartState, formData: FormData): Promise<SendCartState> {

@@ -6,9 +6,9 @@ import { sendCartAction, type SendCartState } from "../../actions/cart";
 const initialState: SendCartState = { status: "idle" };
 
 /**
- * `requested` says the room is exactly what Butter was last asked for. The
- * button then rests, with "Requested" beside it, until a sample is saved or
- * removed and there is something new to ask for.
+ * Asks for a clean copy of every saved sample at once. `requested` says each
+ * one has been asked for already. The button then rests, with "Requested"
+ * beside it, until a sample is saved that has not been.
  */
 export default function SendCartForm({ requested }: { requested: boolean }) {
   const [state, formAction, pending] = useActionState(sendCartAction, initialState);
