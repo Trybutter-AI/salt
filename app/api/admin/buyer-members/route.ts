@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { json, refusal } from "../../../../lib/admin-token";
+import { setOriginalAccess } from "../../../../lib/original-access";
 import { MemberError, addMember, listCartRequests, listMembers, removeMember, saveForBuyer } from "../../../../lib/buyer-members";
 
 export const runtime = "nodejs";
@@ -32,6 +33,10 @@ export async function GET(req: NextRequest) {
  *       person where they have none, by one of its members, and
  *       `refs: ["HC-01"]` in place of `field` is those datasets.
  *       Answers { company, datasets }
+ *   { "originals": { "company": "Acme Robotics", "refs": ["HC-01"], "revoke"?: true } }
+ *       lets that account download those datasets' sample files as they are
+ *       stored, with no stamp; `revoke` takes it away again.
+ *       Answers { company, datasets }, every dataset now open to it
  */
 export async function POST(req: NextRequest) {
   const refused = refusal(req);
@@ -50,6 +55,10 @@ export async function POST(req: NextRequest) {
     if ("save" in body && body.save && typeof body.save === "object") {
       return json({ ok: true, ...(await saveForBuyer(body.save)) });
     }
+    if ("originals" in body && body.originals && typeof body.originals === "object") {
+      const done = await setOriginalAccess(body.originals);
+      return "error" in done ? json(done, 400) : json({ ok: true, ...done });
+    }
     if ("remove" in body) {
       return (await removeMember(body.remove)) ? json({ ok: true }) : json({ error: "That address is not a member." }, 404);
     }
@@ -57,5 +66,5 @@ export async function POST(req: NextRequest) {
     if (err instanceof MemberError) return json({ error: err.message }, 400);
     throw err;
   }
-  return json({ error: "Send add, remove or save." }, 400);
+  return json({ error: "Send add, remove, save or originals." }, 400);
 }

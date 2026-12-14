@@ -133,6 +133,14 @@ PDF, a page each. If a picture cannot be stamped, nothing is sent. Audio and
 video are a redirect to a bucket link signed for an hour and carry no stamp
 in the file; video has the buyer's email drawn over it on the page.
 
+An account can be allowed a dataset's files as they are stored, with no
+stamp (`buyer_original_access`, off for everyone by default). Its members
+then see **Download originals** on that dataset, a zip of every file
+(`/samples/[ref]/originals`), and **Original** on an enlarged picture.
+Butter turns it on through `POST /api/admin/buyer-members` with
+`{ "originals": { "company": "...", "refs": ["BTR-001"] } }`, and off again
+with `"revoke": true`. What the room shows stays stamped either way.
+
 ### Sample room
 
 `/samples` is the buyer's own room: the datasets they kept with the Save
