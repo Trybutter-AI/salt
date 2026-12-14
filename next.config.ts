@@ -16,6 +16,10 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  /* The font reader behind the sample stamp ships in two forms that export
+     differently. Left out of the bundle, the server loads the one Node itself
+     picks, the same one the tests run against. */
+  serverExternalPackages: ["opentype.js"],
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

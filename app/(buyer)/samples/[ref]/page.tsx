@@ -28,8 +28,9 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
 
   const inCart = (await cartRefs(buyer)).has(dataset.ref);
 
-  /* Stamped over pictures and video. */
+  /* Drawn over video. Pictures arrive with it already stamped in. */
   const viewer = buyer.email;
+  const pictures = items.filter((i) => i.kind === "image").length;
 
   const listed = items.filter((i) => i.kind === "audio");
   const shown = items.filter((i) => i.kind !== "audio");
@@ -71,6 +72,14 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
           </button>
         )}
       </form>
+
+      {pictures > 0 && (
+        <p className={styles.download}>
+          <a href={`/samples/${encodeURIComponent(dataset.ref)}/pdf`} download className={styles.link}>
+            Download PDF
+          </a>
+        </p>
+      )}
 
       <dl className={styles.facts}>
         {facts
