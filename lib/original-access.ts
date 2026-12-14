@@ -36,7 +36,7 @@ export async function setOriginalAccess(input: { company?: unknown; refs?: unkno
   if (!company) return { error: "Name the company." };
   if (refs.length === 0 || refs.some((r) => !REF_RE.test(r))) return { error: "List the datasets in refs." };
   const [buyer] = await sql<{ id: string; company: string }[]>`
-    SELECT id, company_name AS company FROM buyers WHERE lower(company_name) = lower(${company})
+    SELECT id, name AS company FROM buyers WHERE lower(name) = lower(${company}) LIMIT 1
   `;
   if (!buyer) return { error: "No buyer by that name." };
   if (input.revoke === true) {
