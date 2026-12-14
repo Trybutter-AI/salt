@@ -900,3 +900,14 @@ test("the buyer app reads no seller-side money or notes", async () => {
   const queries = source.slice(source.indexOf("export async function listBuyerLicenses"));
   assert.doesNotMatch(queries, /rate_cents_per_hour|c\.notes|org_id|wallet/);
 });
+
+/**
+ * A request tells Butter what a buyer wants. It must not take the saved
+ * samples out of their Sample room.
+ */
+test("sending a request leaves the Sample room as it is", async () => {
+  const source = await readFile(path.join(ROOT, "lib", "cart.ts"), "utf8");
+  const body = source.slice(source.indexOf("export async function sendCart"), source.indexOf("export async function listSentCarts"));
+  assert.match(body, /INSERT INTO buyer_cart_requests/);
+  assert.doesNotMatch(body, /DELETE/);
+});

@@ -59,19 +59,20 @@ export async function removeFromCart(holder: CartHolder, rawRef: string): Promis
   await sql`DELETE FROM buyer_cart_items c WHERE ${held(holder)} AND c.dataset_ref = ${rawRef.trim().toUpperCase()}`;
 }
 
-/** Sends the cart to Butter and empties it. Whether there was anything to send. */
+/**
+ * Asks Butter for everything saved in the Sample room. The room is left as
+ * it is: a request is a message to Butter, and the samples a buyer saved are
+ * still theirs to look at afterwards. Whether there was anything to send.
+ */
 export async function sendCart(holder: CartHolder, rawNote: string): Promise<boolean> {
   if (!sql) return false;
   const refs = (await listCart(holder)).map((line) => line.ref);
   if (refs.length === 0) return false;
   const note = rawNote.trim().slice(0, MAX_NOTE) || null;
-  await sql.begin(async (tx) => {
-    await tx`
-      INSERT INTO buyer_cart_requests (member_id, buyer_id, dataset_refs, note)
-      VALUES (${holder.memberId}, ${holder.buyerId}, ${refs}, ${note})
-    `;
-    await tx`DELETE FROM buyer_cart_items c WHERE ${held(holder)}`;
-  });
+  await sql`
+    INSERT INTO buyer_cart_requests (member_id, buyer_id, dataset_refs, note)
+    VALUES (${holder.memberId}, ${holder.buyerId}, ${refs}, ${note})
+  `;
   return true;
 }
 
