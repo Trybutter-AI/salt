@@ -6,8 +6,9 @@ import styles from "./sample-room.module.css";
 
 /**
  * One sample, played in the room. The file comes through a route that checks
- * the buyer's session, and the buyer's login sits over pictures and video so
- * a screenshot says whose account it came from.
+ * the buyer's session. A picture arrives already stamped with Butter's name
+ * and the buyer's email, so nothing is laid over it here; video has the
+ * buyer's login drawn over it, so a screenshot says whose account it was.
  *
  * A picture opens large when clicked: most are pages of text, which nobody
  * can read at the size of a tile.
@@ -67,10 +68,7 @@ export default function RoomMedia({ item, viewer }: { item: Pick<RoomItem, "id" 
         aria-label={`Enlarge ${item.title}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={item.title} loading="lazy" draggable={false} />
-        <span className={styles.mark} aria-hidden>
-          {viewer}
-        </span>
+        <img src={`${src}?w=800`} alt={item.title} loading="lazy" draggable={false} />
       </button>
       {large && (
         <div
@@ -84,13 +82,15 @@ export default function RoomMedia({ item, viewer }: { item: Pick<RoomItem, "id" 
           <div className={styles.largeSheet}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} alt={item.title} draggable={false} />
-            <span className={styles.largeMark} aria-hidden>
-              {viewer}
-            </span>
           </div>
-          <button type="button" className={styles.largeClose} autoFocus>
-            Close
-          </button>
+          <div className={styles.largeActions}>
+            <a href={`${src}?download=1`} download className={styles.largeAction} onClick={(e) => e.stopPropagation()}>
+              Download
+            </a>
+            <button type="button" className={styles.largeAction} autoFocus>
+              Close
+            </button>
+          </div>
         </div>
       )}
     </>

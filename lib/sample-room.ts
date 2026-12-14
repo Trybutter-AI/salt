@@ -80,14 +80,29 @@ export async function getRoomDataset(
   return { dataset, items: rows.map((r) => ({ ...r, id: Number(r.id) })) };
 }
 
+export type RoomObject = { objectKey: string; contentType: string; kind: RoomItemKind; title: string };
+
 /** Where one sample's file is kept, or null if it is not in the room. */
-export async function getRoomObject(id: number): Promise<{ objectKey: string; contentType: string } | null> {
+export async function getRoomObject(id: number): Promise<RoomObject | null> {
   if (!sql || !Number.isInteger(id) || id <= 0) return null;
-  const [row] = await sql<{ objectKey: string; contentType: string }[]>`
-    SELECT i.object_key AS "objectKey", i.content_type AS "contentType"
+  const [row] = await sql<RoomObject[]>`
+    SELECT i.object_key AS "objectKey", i.content_type AS "contentType", i.kind, i.title
     FROM sample_room_items i
     JOIN sample_room_datasets d ON d.id = i.dataset_id AND d.removed_at IS NULL
     WHERE i.id = ${id} AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
   `;
   return row ?? null;
+}
+
+/** A dataset's pictures in the order they are shown, for its PDF. */
+export async function listRoomPictures(rawRef: string): Promise<{ title: string; objectKey: string }[]> {
+  const ref = rawRef.trim().toUpperCase();
+  if (!sql || !REF_RE.test(ref)) return [];
+  return sql<{ title: string; objectKey: string }[]>`
+    SELECT i.title, i.object_key AS "objectKey"
+    FROM sample_room_items i
+    JOIN sample_room_datasets d ON d.id = i.dataset_id AND d.removed_at IS NULL
+    WHERE d.ref = ${ref} AND i.kind = 'image' AND i.removed_at IS NULL AND i.uploaded_at IS NOT NULL
+    ORDER BY i.position, i.id
+  `;
 }
