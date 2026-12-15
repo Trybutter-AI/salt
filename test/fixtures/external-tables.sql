@@ -235,8 +235,14 @@ CREATE TABLE IF NOT EXISTS sow_invites (
   id BIGSERIAL PRIMARY KEY,
   org_id BIGINT NOT NULL,
   buyer_order_id BIGINT,
+  contract_id BIGINT,
   status TEXT NOT NULL DEFAULT 'pending'
 );
+CREATE TABLE IF NOT EXISTS market_settings (
+  fee_bps INTEGER NOT NULL DEFAULT 2000,
+  min_fee_cents_per_hour INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO market_settings DEFAULT VALUES;
 CREATE TABLE IF NOT EXISTS market_asks (
   id BIGSERIAL PRIMARY KEY,
   org_id BIGINT NOT NULL,
@@ -246,6 +252,7 @@ CREATE TABLE IF NOT EXISTS market_asks (
   rigs TEXT[] NOT NULL,
   hours NUMERIC(10, 1) NOT NULL,
   ask_cents_per_hour INTEGER NOT NULL,
+  timeframe TEXT NOT NULL DEFAULT 'months',
   status TEXT NOT NULL DEFAULT 'open'
 );
 CREATE TABLE IF NOT EXISTS market_matches (
@@ -255,5 +262,6 @@ CREATE TABLE IF NOT EXISTS market_matches (
   invite_id BIGINT NOT NULL UNIQUE,
   hours NUMERIC(10, 1) NOT NULL,
   bid_cents_per_hour INTEGER NOT NULL,
-  ask_cents_per_hour INTEGER NOT NULL
+  ask_cents_per_hour INTEGER NOT NULL,
+  buyer_cents_per_hour INTEGER
 );

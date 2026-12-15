@@ -15,13 +15,14 @@ import { promisify } from "node:util";
 import { after, test } from "node:test";
 import postgres from "postgres";
 import { readDeliveries, readProgress } from "../lib/order-progress.mjs";
-import { matchedHours, readBook } from "../lib/market.mjs";
+import { deliveredPrice, matchedHours, matchedPrice, partyCode, readBook, readFee, withFee } from "../lib/market.mjs";
 import {
   ORDER_STEPS,
   cleanDraft,
   costCents,
   draftFields,
   emptyDraft,
+  timeframeOf,
   monthsFrom,
   hoursOf,
   orderStage,
@@ -244,6 +245,24 @@ test("counts what was recorded, staged and delivered under the work linked to an
 
   assert.deepEqual(await readDeliveries(sql, mine), [{ day: "2026-12-10", recordings: 2, seconds: 10800 }]);
   assert.deepEqual(await readDeliveries(sql, unlinked), []);
+
+  /* Billing price. Linked by hand, the footage is at the order's own price. */
+  assert.equal(await deliveredPrice(sql, mine, 1200), 1200);
+  assert.equal(await deliveredPrice(sql, unlinked, 1200), 1200, "nothing delivered");
+  /* Matched on the market, each workspace's hours are at its ask and the fee:
+     three hours at $9.00 and one at $6.00 come to $8.25 an hour. */
+  const second = await contract(org, buyer);
+  await sql`INSERT INTO buyer_order_work (order_id, contract_id) VALUES (${mine}, ${second})`;
+  await recording(org, second, 3600, "delivered");
+  for (const [work, ask, pays] of [[top, 750, 900], [second, 500, 600]]) {
+    const [{ id: invite }] = await sql`INSERT INTO sow_invites (org_id, buyer_order_id, contract_id, status) VALUES (${org}, ${mine}, ${work}, 'accepted') RETURNING id`;
+    await sql`
+      INSERT INTO market_matches (order_id, ask_id, invite_id, hours, bid_cents_per_hour, ask_cents_per_hour, buyer_cents_per_hour)
+      VALUES (${mine}, 1, ${invite}, 5, 1200, ${ask}, ${pays})
+    `;
+  }
+  assert.equal(await deliveredPrice(sql, mine, 1200), 825);
+  assert.deepEqual([...(await matchedPrice(sql, [mine]))], [[mine, 750]]);
 });
 
 test("the book lists committed bids and open asks without names, less the hours matched", async () => {
@@ -268,13 +287,18 @@ test("the book lists committed bids and open asks without names, less the hours 
   const theirs = await bid(rival, 1200, "accepted");
   const waiting = await bid(buyer, 2000, "quoted");
   const [{ id: ask }] = await sql`
-    INSERT INTO market_asks (org_id, scenes, region, rigs, hours, ask_cents_per_hour)
-    VALUES (41, ${["food", "retail"]}, 'africa', ${["head"]}, 80, 500) RETURNING id
+    INSERT INTO market_asks (org_id, scenes, region, rigs, hours, ask_cents_per_hour, timeframe)
+    VALUES (41, ${["food", "retail"]}, 'africa', ${["head"]}, 80, 500, 'week') RETURNING id
   `;
   await sql`
     INSERT INTO market_asks (org_id, scenes, region, rigs, hours, ask_cents_per_hour, status)
     VALUES (41, ${["food"]}, 'africa', ${["head"]}, 80, 300, 'closed')
   `;
+
+  /* A buyer sees each ask with Butter's 20% on top. */
+  const fee = await readFee(sql);
+  assert.deepEqual(fee, { bps: 2000, minCents: 0 });
+  assert.deepEqual([300, 500, 1000].map((ask) => withFee(ask, fee)), [360, 600, 1200]);
 
   let book = await readBook(sql, Number(buyer));
   const ours = book.bids.filter((b) => [mine, theirs, waiting].includes(b.id));
@@ -283,8 +307,22 @@ test("the book lists committed bids and open asks without names, less the hours 
     [mine, 900, 120, true],
   ]);
   assert.deepEqual(book.asks, [
-    { id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80, centsPerHour: 500, mine: false, recorded: false },
+    {
+      id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80,
+      centsPerHour: 600, mine: false, recorded: false, timeframe: "< 1 wk", party: partyCode("seller", 41),
+    },
   ]);
+  /* Who posted a line is a code and no more; a bid's time frame is what its deadline allows. */
+  assert.match(book.asks[0].party, /^Seller [0-9A-F]{4}$/);
+  assert.deepEqual(ours.map((b) => [b.party, b.timeframe]), [
+    [partyCode("buyer", rival), "Open"],
+    [partyCode("buyer", buyer), "Open"],
+  ]);
+  assert.notEqual(partyCode("buyer", rival), partyCode("buyer", buyer));
+  assert.deepEqual(
+    ["2026-12-15", "2026-12-25", "2027-01-20", "2027-06-01", null].map((due) => timeframeOf(due, "2026-12-15")),
+    ["ASAP", "< 1 wk", "< 1 mo", "< 3 mo", "Open"],
+  );
 
   /* The service matched 50 hours of the ask to our bid; the invite is unanswered. */
   const [{ id: invite }] = await sql`INSERT INTO sow_invites (org_id, buyer_order_id) VALUES (41, ${mine}) RETURNING id`;
