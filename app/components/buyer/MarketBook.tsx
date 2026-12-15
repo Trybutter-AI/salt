@@ -20,105 +20,90 @@ export type MarketLine = {
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-/**
- * The open book, bids down the left and asks down the right, best price at
- * the top of each. A row opens to say more about the bid and the ask on it.
- */
-export default function MarketBook({ bids, asks }: { bids: MarketLine[]; asks: MarketLine[] }) {
+/** One side of the book. A row opens to say more about that bid or ask alone. */
+function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
-  const rows = Array.from({ length: Math.max(bids.length, asks.length) }, (_, i) => i);
-  if (rows.length === 0) return <p className="wbEmpty">No open bids or asks.</p>;
-
-  const side = (line: MarketLine | undefined, ask: boolean) =>
-    line ? (
-      <>
-        <td className={`wbNum buyerHours${ask ? " marketAsk" : ""}`}>{usd(line.centsPerHour)}</td>
-        <td className="wbNum buyerHours">{line.hours.toLocaleString("en-US")}</td>
-        <td>
-          {listed(ORDER_SCENES, line.scenes, line.otherScene)}
-          {line.mine && <span className="marketMine">Yours</span>}
-        </td>
-      </>
-    ) : (
-      <td colSpan={3} className={ask ? "marketAsk" : undefined} />
-    );
-
-  const details = (line: MarketLine | undefined, ask: boolean) =>
-    line ? (
-      <td colSpan={3} className={ask ? "marketAsk" : undefined}>
-        <dl className="marketFacts">
-          <dt>Posted by</dt>
-          <dd>{line.mine ? "Your account" : line.party}</dd>
-          <dt>Time frame</dt>
-          <dd>{line.timeframe}</dd>
-          <dt>Region</dt>
-          <dd>{listed(ORDER_REGIONS, line.regions) || "Anywhere"}</dd>
-          <dt>Rig</dt>
-          <dd>{listed(ORDER_RIGS, line.rigs)}</dd>
-          {ask && (
-            <>
-              <dt>Footage</dt>
-              <dd>{line.recorded ? "Recorded" : "To collect"}</dd>
-            </>
-          )}
-        </dl>
-        {!ask && line.mine && (
-          <Link href={`/orders/${line.id}`} className="portalRowLink">
-            Open
-          </Link>
-        )}
-      </td>
-    ) : (
-      <td colSpan={3} className={ask ? "marketAsk" : undefined} />
-    );
+  const toggle = (id: number) => setOpen(open === id ? null : id);
 
   return (
-    <table className="wbTable buyerList marketBook">
+    <table className="wbTable buyerList marketSide">
       <thead>
         <tr>
-          <th scope="col" className="buyerHours">
-            Bid per hour
-          </th>
-          <th scope="col" className="buyerHours">
-            Hours
-          </th>
+          <th scope="col">{ask ? "Ask" : "Bid"}</th>
+          <th scope="col">Hours</th>
           <th scope="col">Scenes</th>
-          <th scope="col" className="buyerHours marketAsk">
-            Ask per hour
-          </th>
-          <th scope="col" className="buyerHours">
-            Hours
-          </th>
-          <th scope="col">Scenes</th>
+          <th scope="col">Region</th>
+          <th scope="col">Rig</th>
+          <th scope="col">Time frame</th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((i) => (
-          <Fragment key={i}>
+        {lines.length === 0 && (
+          <tr>
+            <td colSpan={6}>{ask ? "No open asks." : "No open bids."}</td>
+          </tr>
+        )}
+        {lines.map((line) => (
+          <Fragment key={line.id}>
             <tr
               className="marketRow"
               tabIndex={0}
-              aria-expanded={open === i}
-              onClick={() => setOpen(open === i ? null : i)}
+              aria-expanded={open === line.id}
+              onClick={() => toggle(line.id)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  setOpen(open === i ? null : i);
+                  toggle(line.id);
                 }
               }}
             >
-              {side(bids[i], false)}
-              {side(asks[i], true)}
+              <td>{usd(line.centsPerHour)}/h</td>
+              <td>{line.hours.toLocaleString("en-US")}</td>
+              <td>
+                {listed(ORDER_SCENES, line.scenes, line.otherScene)}
+                {line.mine && <span className="marketMine">Yours</span>}
+              </td>
+              <td>{listed(ORDER_REGIONS, line.regions) || "Anywhere"}</td>
+              <td>{listed(ORDER_RIGS, line.rigs)}</td>
+              <td>{line.timeframe}</td>
             </tr>
-            {open === i && (
+            {open === line.id && (
               <tr className="marketDetail">
-                {details(bids[i], false)}
-                {details(asks[i], true)}
+                <td colSpan={6}>
+                  <dl className="marketFacts">
+                    <dt>Posted by</dt>
+                    <dd>{line.mine ? "Your account" : line.party}</dd>
+                    {ask && (
+                      <>
+                        <dt>Footage</dt>
+                        <dd>{line.recorded ? "Recorded" : "To collect"}</dd>
+                      </>
+                    )}
+                  </dl>
+                  {!ask && line.mine && (
+                    <Link href={`/orders/${line.id}`} className="portalRowLink">
+                      Open
+                    </Link>
+                  )}
+                </td>
               </tr>
             )}
           </Fragment>
         ))}
       </tbody>
     </table>
+  );
+}
+
+/**
+ * The open book in two equal halves: bids on the left, asks on the right,
+ * best price at the top of each.
+ */
+export default function MarketBook({ bids, asks }: { bids: MarketLine[]; asks: MarketLine[] }) {
+  return (
+    <div className="marketBook">
+      <Side lines={bids} ask={false} />
+      <Side lines={asks} ask />
+    </div>
   );
 }

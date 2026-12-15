@@ -9714,12 +9714,11 @@ body[data-wb-rail="collapsed"] .workbench {
 
 /* The market's book: bids on the left, asks on the right of one rule, and a
    row that opens underneath. */
-.marketBook .marketAsk {
-  border-left: 1px solid rgba(17, 17, 15, 0.12);
-}
-.marketBook td.marketAsk:not(.buyerHours),
-.marketBook td.marketAsk[colspan] {
-  padding-left: 1.25rem;
+.marketBook {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 2.5rem;
+  align-items: start;
 }
 .marketRow {
   cursor: pointer;
@@ -9745,7 +9744,28 @@ body[data-wb-rail="collapsed"] .workbench {
 .marketFacts dd {
   margin: 0;
 }
+.marketSide {
+  table-layout: fixed;
+  width: 100%;
+}
+.marketSide th:nth-child(1) {
+  width: 17%;
+}
+.marketSide th:nth-child(2) {
+  width: 11%;
+}
+.marketSide th:nth-child(3),
+.marketSide th:nth-child(4),
+.marketSide th:nth-child(5),
+.marketSide th:nth-child(6) {
+  width: 18%;
+}
+.marketSide td {
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
 .marketMine {
+  display: inline-block;
   margin-left: 0.5rem;
   padding: 1px 6px;
   border: 1px solid currentColor;
