@@ -186,7 +186,9 @@ stops being the chat: it takes the answer the cards do not have (another
 scene, the buyer's own rig, another amount or day, the bid, the notes;
 `stepTyped`), it is shut on a card with nothing to type, and its button is
 **Next**. The last card reads the order back and the button is **Send**.
-Each answer is said in the chat as the buyer's turn.
+Each question and its answer stay in the chat as turns, the question on the
+left and the answer on the right, so the conversation is the record of the
+order as it was taken.
 
 The steps and their choices are fixed; the agent only decides when they come
 up. It has one tool for that (`lib/agent.ts`): `start_wild_order` brings up

@@ -54,8 +54,9 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
             const rig = listed(ORDER_RIGS, line.rigs);
             return (
               <Fragment key={line.id}>
+                {/* The account's own lines are tinted blue, in place of a tag. */}
                 <tr
-                  className="marketRow"
+                  className={line.mine ? "marketRow marketRowMine" : "marketRow"}
                   tabIndex={0}
                   aria-expanded={open === line.id}
                   onClick={() => toggle(line.id)}
@@ -69,7 +70,7 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
                   <td className="marketPrice">{usd(line.centsPerHour)}</td>
                   <td>{line.hours.toLocaleString("en-US")}</td>
                   <td title={scenes}>
-                    {line.mine && <span className="marketMine">Yours</span>}
+                    {line.mine && <span className="wbSrOnly">Yours: </span>}
                     {scenes}
                   </td>
                   <td title={region}>{region}</td>
@@ -78,26 +79,27 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
                 </tr>
                 {open === line.id && (
                   <tr className="marketDetail">
-                    <td colSpan={6}>
-                      <div className="marketDetailRow">
-                        <dl className="marketFacts">
+                    <td colSpan={5}>
+                      <dl className="marketFacts">
+                        <div>
+                          <dt>Posted by</dt>
+                          <dd>{line.mine ? "Your account" : line.party}</dd>
+                        </div>
+                        {ask && (
                           <div>
-                            <dt>Posted by</dt>
-                            <dd>{line.mine ? "Your account" : line.party}</dd>
+                            <dt>Footage</dt>
+                            <dd>{line.recorded ? "Recorded" : "To collect"}</dd>
                           </div>
-                          {ask && (
-                            <div>
-                              <dt>Footage</dt>
-                              <dd>{line.recorded ? "Recorded" : "To collect"}</dd>
-                            </div>
-                          )}
-                        </dl>
-                        {!ask && line.mine && (
-                          <Link href={`/orders/${line.id}`} className="portalRowLink">
-                            Open
-                          </Link>
                         )}
-                      </div>
+                      </dl>
+                    </td>
+                    {/* Under the Time column, so it lines up with the row above. "Details", since Open is a time frame. */}
+                    <td>
+                      {!ask && line.mine && (
+                        <Link href={`/orders/${line.id}`} className="portalRowLink">
+                          Details
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 )}
