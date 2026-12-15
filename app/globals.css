@@ -9517,9 +9517,6 @@ body[data-wb-rail="collapsed"] .workbench {
   gap: 1rem;
   margin: 0 0 1.75rem;
 }
-.orderCancel {
-  margin-top: 0;
-}
 /* The four figures of a delivery: one band, a rule between neighbours. */
 .orderStats {
   display: grid;
@@ -9923,4 +9920,19 @@ body[data-wb-rail="collapsed"] .workbench {
 }
 .orderDelivered progress::-moz-progress-bar {
   background: var(--blue);
+}
+/* An order's title, and Cancel order at the right of it. */
+.orderTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+.orderTop .buyerH2 {
+  margin: 0;
+}
+/* What was ordered follows the section above it with that section's gap. */
+.buyerPage .orderAsked {
+  margin-top: 2.5rem;
 }

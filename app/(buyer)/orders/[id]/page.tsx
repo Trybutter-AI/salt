@@ -88,9 +88,20 @@ export default async function OrderPage({
   return (
     <main className="buyerPage">
       <LiveRefresh />
-      <h1 className="buyerH2 buyerH2First">
-        {order.title} <span className="orderNumber">#{order.id}</span>
-      </h1>
+      {/* The title, with the one thing that ends the order beside it. */}
+      <header className="orderTop">
+        <h1 className="buyerH2 buyerH2First">
+          {order.title} <span className="orderNumber">#{order.id}</span>
+        </h1>
+        {(order.status === "requested" || (order.status === "accepted" && !progress.linked && matched === 0)) && manages && (
+          <form action={cancelOrderAction}>
+            <input type="hidden" name="id" value={order.id} />
+            <button type="submit" className="formLinkBtn">
+              Cancel order
+            </button>
+          </form>
+        )}
+      </header>
 
       {stage === "cancelled" ? (
         <p className="buyerNotice">Cancelled.</p>
@@ -195,15 +206,6 @@ export default async function OrderPage({
           />
         </>
       )}
-      {((order.status === "requested") || (order.status === "accepted" && !progress.linked && matched === 0)) && manages && (
-        <form action={cancelOrderAction} className="buyerPanelAction orderCancel">
-          <input type="hidden" name="id" value={order.id} />
-          <button type="submit" className="formLinkBtn">
-            Cancel order
-          </button>
-        </form>
-      )}
-
       {underway && (
         <>
           <h2 className="buyerH2">Delivery</h2>
@@ -325,8 +327,8 @@ export default async function OrderPage({
         </>
       )}
 
-      <h2 className="buyerH2">Order</h2>
-      <table className="wbTable buyerList buyerFacts">
+      {/* What was ordered. The page is the order, so the facts need no heading of their own. */}
+      <table className="wbTable buyerList buyerFacts orderAsked">
         <tbody>
           {facts
             .filter(([, value]) => value)
