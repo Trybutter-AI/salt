@@ -22,8 +22,12 @@ import {
 import { clock } from "../../../lib/sample-room-format";
 import type { SearchResult } from "../../../lib/search";
 
-/** `answered` marks a turn that an order card wrote: the buyer's answer to that step. */
-type Turn = { role: "user" | "assistant"; text: string; datasets?: SearchResult[]; answered?: string };
+/**
+ * `asked` and `answered` mark the turns an order card wrote: the question a
+ * step put, and the buyer's answer to it. Together they are the record of
+ * the order as it was taken.
+ */
+type Turn = { role: "user" | "assistant"; text: string; datasets?: SearchResult[]; asked?: string; answered?: string };
 
 /* Kept for the tab, so opening a sample and coming back does not lose the conversation. */
 const STORE = "butter-get-started";
@@ -141,23 +145,27 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     setOrder((open) => open && { ...open, draft: picked });
   };
 
-  /* Takes a card's answer: it is said in the chat as the buyer's turn, and the next card comes up. */
+  /* Takes a card's answer: the question and the answer stay in the chat as turns, and the next card comes up. */
   const nextCard = () => {
     if (!order) return;
     const wrong = stepError(order.step, order.draft, today());
     if (wrong) return setOrderError(wrong);
     const at = ORDER_STEPS.findIndex((s) => s.id === order.step);
-    setTurns((before) => [...before, { role: "user", text: stepAnswer(order.step, order.draft), answered: order.step }]);
+    setTurns((before) => [
+      ...before,
+      { role: "assistant", text: ORDER_STEPS[at].ask, asked: order.step },
+      { role: "user", text: stepAnswer(order.step, order.draft), answered: order.step },
+    ]);
     setOrder({ ...order, step: ORDER_STEPS[at + 1].id });
   };
 
-  /* Back to the card before, taking its answer out of the chat if nothing was said since. */
+  /* Back to the card before, taking its question and answer out of the chat if nothing was said since. */
   const lastCard = () => {
     if (!order) return;
     const before = ORDER_STEPS[ORDER_STEPS.findIndex((s) => s.id === order.step) - 1];
     if (!before) return;
     setOrderError("");
-    setTurns((all) => (all.at(-1)?.answered === before.id ? all.slice(0, -1) : all));
+    setTurns((all) => (all.at(-1)?.answered === before.id ? all.slice(0, all.at(-2)?.asked === before.id ? -2 : -1) : all));
     setOrder({ ...order, step: before.id });
   };
 

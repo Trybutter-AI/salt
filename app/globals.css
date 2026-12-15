@@ -9706,11 +9706,6 @@ body[data-wb-rail="collapsed"] .workbench {
 .buyerChatEnd {
   scroll-margin-bottom: 6rem;
 }
-.orderFlow .orderFlowHint {
-  margin: 0.9rem 0 0;
-  font-size: 0.85rem;
-  opacity: 0.65;
-}
 
 /* The market's book, laid out the way the Assets list is: two equal halves
    that run to the edges of the pane, bids left and asks right of one rule,
@@ -9812,11 +9807,6 @@ body[data-wb-rail="collapsed"] .workbench {
   white-space: normal;
   background: var(--line-faint);
 }
-.marketDetailRow {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
 .marketFacts {
   display: flex;
   gap: 1.5rem;
@@ -9832,20 +9822,13 @@ body[data-wb-rail="collapsed"] .workbench {
 .marketFacts dd {
   margin: 0;
 }
-.marketDetailRow > :last-child:not(.marketFacts) {
-  margin-left: auto;
+/* The account's own bids and asks: a light blue line. */
+.marketRowMine td {
+  background: var(--market-mine, #e4edff);
 }
-.marketMine {
-  display: inline-block;
-  margin-right: 0.5rem;
-  padding: 0 0.35rem;
-  border: var(--hairline) solid currentColor;
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  vertical-align: 1px;
+.marketRowMine:hover td,
+.marketRowMine[aria-expanded="true"] td {
+  background: var(--market-mine-on, #d3e1ff);
 }
 .marketEmpty td {
   opacity: 0.6;
@@ -9860,4 +9843,9 @@ body[data-wb-rail="collapsed"] .workbench {
   margin: 0;
   padding: 0.75rem 1.25rem;
   border-bottom: var(--hairline, 1px) solid var(--line-soft, rgba(36, 36, 121, 0.18));
+}
+/* The Details link sits under Time and is never cut short like a cell's text. */
+.marketTable .marketDetail td:last-child {
+  overflow: visible;
+  text-overflow: clip;
 }

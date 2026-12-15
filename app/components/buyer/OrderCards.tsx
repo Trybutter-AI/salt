@@ -11,7 +11,6 @@ import {
   ORDER_STEPS,
   bidAsked,
   dayName,
-  stepTyped,
   listed,
   monthsFrom,
   rightsAsked,
@@ -70,7 +69,6 @@ export default function OrderCards({
   const at = Math.max(0, ORDER_STEPS.findIndex((s) => s.id === order.step));
   const step = ORDER_STEPS[at];
   const review = step.id === "review";
-  const typed = stepTyped(step.id, draft);
 
   const toggle = (field: Pickable, id: string) =>
     onChange({ ...draft, [field]: draft[field].includes(id) ? draft[field].filter((x) => x !== id) : [...draft[field], id] });
@@ -145,8 +143,6 @@ export default function OrderCards({
             {deadlines.map((d) => choice("dueOn", d.day, d.name))}
           </div>
         )}
-
-        {typed && <p className="orderFlowHint">{typed.hint}</p>}
 
         {review && (
           <dl className="orderFlowFacts">
