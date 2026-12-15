@@ -15,13 +15,14 @@ import { promisify } from "node:util";
 import { after, test } from "node:test";
 import postgres from "postgres";
 import { readDeliveries, readProgress } from "../lib/order-progress.mjs";
-import { deliveredPrice, matchedHours, matchedPrice, readBook, readFee, withFee } from "../lib/market.mjs";
+import { deliveredPrice, matchedHours, matchedPrice, partyCode, readBook, readFee, withFee } from "../lib/market.mjs";
 import {
   ORDER_STEPS,
   cleanDraft,
   costCents,
   draftFields,
   emptyDraft,
+  timeframeOf,
   monthsFrom,
   hoursOf,
   orderStage,
@@ -286,8 +287,8 @@ test("the book lists committed bids and open asks without names, less the hours 
   const theirs = await bid(rival, 1200, "accepted");
   const waiting = await bid(buyer, 2000, "quoted");
   const [{ id: ask }] = await sql`
-    INSERT INTO market_asks (org_id, scenes, region, rigs, hours, ask_cents_per_hour)
-    VALUES (41, ${["food", "retail"]}, 'africa', ${["head"]}, 80, 500) RETURNING id
+    INSERT INTO market_asks (org_id, scenes, region, rigs, hours, ask_cents_per_hour, timeframe)
+    VALUES (41, ${["food", "retail"]}, 'africa', ${["head"]}, 80, 500, 'week') RETURNING id
   `;
   await sql`
     INSERT INTO market_asks (org_id, scenes, region, rigs, hours, ask_cents_per_hour, status)
@@ -306,8 +307,22 @@ test("the book lists committed bids and open asks without names, less the hours 
     [mine, 900, 120, true],
   ]);
   assert.deepEqual(book.asks, [
-    { id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80, centsPerHour: 600, mine: false, recorded: false },
+    {
+      id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80,
+      centsPerHour: 600, mine: false, recorded: false, timeframe: "Within a week", party: partyCode("seller", 41),
+    },
   ]);
+  /* Who posted a line is a code and no more; a bid's time frame is what its deadline allows. */
+  assert.match(book.asks[0].party, /^Seller [0-9A-F]{4}$/);
+  assert.deepEqual(ours.map((b) => [b.party, b.timeframe]), [
+    [partyCode("buyer", rival), "No deadline"],
+    [partyCode("buyer", buyer), "No deadline"],
+  ]);
+  assert.notEqual(partyCode("buyer", rival), partyCode("buyer", buyer));
+  assert.deepEqual(
+    ["2026-12-15", "2026-12-25", "2027-01-20", "2027-06-01", null].map((due) => timeframeOf(due, "2026-12-15")),
+    ["As soon as possible", "Within a week", "Within a month", "Over the next few months", "No deadline"],
+  );
 
   /* The service matched 50 hours of the ask to our bid; the invite is unanswered. */
   const [{ id: invite }] = await sql`INSERT INTO sow_invites (org_id, buyer_order_id) VALUES (41, ${mine}) RETURNING id`;

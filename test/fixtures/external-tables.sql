@@ -252,6 +252,7 @@ CREATE TABLE IF NOT EXISTS market_asks (
   rigs TEXT[] NOT NULL,
   hours NUMERIC(10, 1) NOT NULL,
   ask_cents_per_hour INTEGER NOT NULL,
+  timeframe TEXT NOT NULL DEFAULT 'months',
   status TEXT NOT NULL DEFAULT 'open'
 );
 CREATE TABLE IF NOT EXISTS market_matches (
