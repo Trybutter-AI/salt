@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { Fragment, useState } from "react";
-import { ORDER_REGIONS, ORDER_RIGS, ORDER_SCENES, listed } from "../../../lib/order-terms.mjs";
+import {
+  ORDER_REGIONS,
+  ORDER_RIGS,
+  ORDER_SCENES,
+  listed,
+} from "../../../lib/order-terms.mjs";
 
 export type MarketLine = {
   id: number;
@@ -55,7 +60,10 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
             return (
               <Fragment key={line.id}>
                 <tr
-                  className="marketRow"
+                  className={
+                    line.mine ? "marketRow marketRow-mine" : "marketRow"
+                  }
+                  title={line.mine ? "Yours" : undefined}
                   tabIndex={0}
                   aria-expanded={open === line.id}
                   onClick={() => toggle(line.id)}
@@ -88,12 +96,17 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
                           {ask && (
                             <div>
                               <dt>Footage</dt>
-                              <dd>{line.recorded ? "Recorded" : "To collect"}</dd>
+                              <dd>
+                                {line.recorded ? "Recorded" : "To collect"}
+                              </dd>
                             </div>
                           )}
                         </dl>
                         {!ask && line.mine && (
-                          <Link href={`/orders/${line.id}`} className="portalRowLink">
+                          <Link
+                            href={`/orders/${line.id}`}
+                            className="portalRowLink"
+                          >
                             Open
                           </Link>
                         )}
@@ -114,7 +127,13 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
  * The open book in two equal halves that run to the edges of the pane: bids
  * on the left, asks on the right, best price at the top of each.
  */
-export default function MarketBook({ bids, asks }: { bids: MarketLine[]; asks: MarketLine[] }) {
+export default function MarketBook({
+  bids,
+  asks,
+}: {
+  bids: MarketLine[];
+  asks: MarketLine[];
+}) {
   return (
     <div className="marketBook">
       <Side lines={bids} ask={false} />
