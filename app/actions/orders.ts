@@ -10,7 +10,7 @@ import { acceptOrder, cancelOrder, placeOrder } from "../../lib/orders";
 export type SendOrderResult = { id: number } | { error: string };
 
 /**
- * Places an in the wild order, with its bid, from the chat's cards and says
+ * Places an order of either kind, with its bid, from the chat's cards and says
  * which one it is. An owner or admin's goes on the market at once; a member's
  * waits for one of them. The picks are checked again here, whatever the cards
  * let through.
@@ -18,7 +18,7 @@ export type SendOrderResult = { id: number } | { error: string };
 export async function sendOrderAction(draft: unknown): Promise<SendOrderResult> {
   const buyer = await verifyBuyerSession();
   if (!buyer) return { error: "Log in again to send." };
-  if (buyer.buyerId === null) return { error: "In the wild orders open once Butter has set up your account." };
+  if (buyer.buyerId === null) return { error: "Orders open once Butter has set up your account." };
 
   const read = readOrderForm(draftFields(cleanDraft(draft)), new Date().toISOString().slice(0, 10));
   if (!read.ok) return { error: Object.values(read.errors)[0] };

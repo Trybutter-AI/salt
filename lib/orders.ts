@@ -67,7 +67,7 @@ function db() {
 
 const COLUMNS = `o.id, o.title, o.scenes, o.other_scene AS "otherScene", o.regions, o.countries, o.rigs,
           o.rig_note AS "rigNote", o.hours, to_char(o.due_on, 'YYYY-MM-DD') AS "dueOn", o.license, o.licenses, o.notes,
-          o.status, o.rate_cents_per_hour AS "centsPerHour", o.currency, o.quote_note AS "quoteNote",
+          o.kind, o.status, o.rate_cents_per_hour AS "centsPerHour", o.currency, o.quote_note AS "quoteNote",
           o.agreement_url AS "agreementUrl", m.email AS "placedBy", o.created_at AS "createdAt",
           o.quoted_at AS "quotedAt", o.accepted_at AS "acceptedAt"`;
 
@@ -113,11 +113,11 @@ export async function placeOrder(
 ): Promise<number> {
   const [row] = await db()<{ id: string }[]>`
     INSERT INTO buyer_orders (buyer_id, member_id, title, scenes, other_scene, regions, countries, rigs, rig_note,
-                              hours, due_on, license, licenses, notes, rate_cents_per_hour, status, quoted_at,
+                              hours, due_on, license, licenses, notes, kind, rate_cents_per_hour, status, quoted_at,
                               accepted_at, accepted_by)
     VALUES (${buyer.buyerId}, ${buyer.memberId}, ${order.title}, ${order.scenes}, ${order.otherScene},
             ${order.regions}, ${order.countries}, ${order.rigs}, ${order.rigNote},
-            ${order.hours}, ${order.dueOn}, ${order.license}, ${order.licenses}, ${order.notes}, ${order.bidCents},
+            ${order.hours}, ${order.dueOn}, ${order.license}, ${order.licenses}, ${order.notes}, ${order.kind}, ${order.bidCents},
             ${buyer.commits ? "accepted" : "quoted"}, now(),
             ${buyer.commits ? db()`now()` : null}, ${buyer.commits ? buyer.memberId : null})
     RETURNING id

@@ -1,40 +1,42 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import LiveRefresh from "../../components/buyer/LiveRefresh";
+import OrderViews, { viewOf } from "../../components/buyer/OrderViews";
 import { requireBuyer } from "../../../lib/buyer-portal";
 import { hoursOf, orderStage, stageName } from "../../../lib/order-terms.mjs";
 import { listOrders, orderProgress } from "../../../lib/orders";
 import { money } from "../../../lib/payments";
 import { day } from "../../../lib/format";
 
-export const metadata: Metadata = { title: "In the wild orders", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Open orders", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-/** Every in the wild order the account has commissioned (footage recorded for it), with where each stands. */
-export default async function OrdersPage() {
+/**
+ * The account's orders, one kind at a time, with where each stands: its off
+ * the shelf orders (footage already recorded) and its bounties (in the wild
+ * orders, footage recorded for it). New order starts one of the kind on show.
+ */
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
   const buyer = await requireBuyer("/orders");
-  const orders = buyer.buyerId === null ? [] : await listOrders(buyer.buyerId);
+  const view = viewOf((await searchParams).view);
+  const orders = buyer.buyerId === null ? [] : (await listOrders(buyer.buyerId)).filter((o) => o.kind === view);
   const progress = await orderProgress(orders.map((o) => o.id));
 
   return (
-    <main className="buyerPage">
+    <main className="buyerPage buyerPageBands">
       {/* The sidebar names the page; this is for screen readers. */}
-      <h1 className="wbSrOnly">In the wild orders</h1>
+      <h1 className="wbSrOnly">Open orders</h1>
       <LiveRefresh seconds={60} />
 
       {buyer.buyerId === null ? (
-        <p className="wbEmpty">In the wild orders open once Butter has set up your account.</p>
+        <p className="wbEmpty orderViewsEmpty">Orders open once Butter has set up your account.</p>
       ) : (
         <>
-          <p className="buyerPanelTop">
-            <Link href="/orders/new" className="buyerBtn">
-              New order
-            </Link>
-          </p>
+          <OrderViews base="/orders" view={view} canOrder />
           {orders.length === 0 ? (
-            <p className="wbEmpty">No in the wild orders.</p>
+            <p className="wbEmpty orderViewsEmpty">{view === "shelf" ? "No off the shelf orders" : "No bounties"}</p>
           ) : (
-            <table className="wbTable buyerList">
+            <table className="wbTable buyerList orderViewsList">
               <thead>
                 <tr>
                   <th scope="col">Order</th>

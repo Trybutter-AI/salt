@@ -202,8 +202,20 @@ Any member can place one. An owner's or admin's is committed as it is placed
 and goes on the market at once; a member's waits as Quoted for one of them to
 accept the price. It belongs to the account, so every member sees it.
 
-`/market` is the open book: what workspaces ask and what buyers bid, per
-delivered hour, with the hours still open and without names (`lib/market.mjs`).
+An order is one of two kinds (`buyer_orders.kind`). **In the wild** is footage
+recorded for the buyer: the eight steps above, shown on the market as a bounty.
+**Off the shelf** is footage already recorded, bought as it stands: five steps
+(scenes, where, rig, hours, bid), always non-exclusive, with no deadline or
+tasks. `/orders/new?kind=shelf` starts one.
+
+`/market` and `/orders` (Open orders) open with the same switch, Off the shelf
+or Bounties, and New order starts an order of the kind on show. Market shows
+the open book without names (`lib/market.mjs`): off the shelf, footage
+workspaces have already recorded, at a price per hour; bounties, buyers' open
+in the wild orders with their bid. A line opens to its details. Open orders
+shows the account's own orders of that kind. A workspace's offer to collect is
+not listed to buyers: it is what the service answers a bounty with. The SOWs
+and licenses page is out of the sidebar (`/licenses` still answers).
 Asks are posted in Butter App (`market_asks`): work a workspace will collect, or
 one of its listings, marked Recorded, which is sold as it stands under a
 listing license and only to an order for a non-exclusive license. The Butter Market service

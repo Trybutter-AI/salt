@@ -10,13 +10,13 @@ import { sendOrderAction, type SendOrderResult } from "../../actions/orders";
 import {
   ORDER_DEADLINES,
   ORDER_HOURS,
-  ORDER_STEPS,
   cleanDraft,
   emptyDraft,
   monthsFrom,
   stepAnswer,
   stepError,
   stepTyped,
+  stepsFor,
   type OrderDraft,
 } from "../../../lib/order-terms.mjs";
 import { clock } from "../../../lib/sample-room-format";
@@ -31,7 +31,7 @@ type Turn = { role: "user" | "assistant"; text: string; datasets?: SearchResult[
 
 /* Kept for the tab, so opening a sample and coming back does not lose the conversation. */
 const STORE = "butter-get-started";
-/* The in the wild order open in the chat: the card it is on and what is picked. */
+/* The order open in the chat: the card it is on and what is picked. */
 const ORDER_STORE = "butter-wild-order";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -41,14 +41,14 @@ const today = () => new Date().toISOString().slice(0, 10);
  * whole with each question; the server decides who is asking from the
  * session, never from anything sent here.
  *
- * An in the wild order is placed here too, as cards the agent brings up one
+ * An order of either kind is placed here too, as cards the agent brings up one
  * step at a time (`OrderCards`). While a card is up the box below stops
  * being the chat: it takes the answer the cards do not have ("Something
  * else"), or is shut when the card has nothing to type, and its button
- * moves the order on. `startOrder` opens the chat with the first
- * card already up, which is where New order leads.
+ * moves the order on. `startOrder` names a kind of order to open the chat
+ * with, its first card already up, which is where New order leads.
  */
-export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: { saved: string[]; canOrder: boolean; startOrder: boolean }) {
+export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: { saved: string[]; canOrder: boolean; startOrder: "" | "wild" | "shelf" }) {
   const router = useRouter();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [saved, setSaved] = useState(() => new Set(savedAtLoad));
@@ -74,13 +74,16 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     try {
       const kept = JSON.parse(sessionStorage.getItem(ORDER_STORE) ?? "null");
       /* A step this version no longer has starts over at the first card, with the picks kept. */
-      if (canOrder && kept) open = { step: ORDER_STEPS.some((s) => s.id === kept.step) ? kept.step : "scenes", draft: cleanDraft(kept.draft) };
+      if (canOrder && kept) {
+        const draft = cleanDraft(kept.draft);
+        open = { step: stepsFor(draft.kind).some((s) => s.id === kept.step) ? kept.step : "scenes", draft };
+      }
     } catch {
       /* No order kept. */
     }
     if (startOrder && canOrder) {
-      /* New order: the first card, unless one is already part way through. */
-      open ??= { step: "scenes", draft: emptyDraft() };
+      /* New order: the first card, unless one of that kind is already part way through. */
+      if (open?.draft.kind !== startOrder) open = { step: "scenes", draft: emptyDraft(startOrder) };
       /* The address is only a way in, so a reload does not start another. */
       router.replace("/start");
     }
@@ -150,19 +153,21 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     if (!order) return;
     const wrong = stepError(order.step, order.draft, today());
     if (wrong) return setOrderError(wrong);
-    const at = ORDER_STEPS.findIndex((s) => s.id === order.step);
+    const steps = stepsFor(order.draft.kind);
+    const at = steps.findIndex((s) => s.id === order.step);
     setTurns((before) => [
       ...before,
-      { role: "assistant", text: ORDER_STEPS[at].ask, asked: order.step },
+      { role: "assistant", text: steps[at].ask, asked: order.step },
       { role: "user", text: stepAnswer(order.step, order.draft), answered: order.step },
     ]);
-    setOrder({ ...order, step: ORDER_STEPS[at + 1].id });
+    setOrder({ ...order, step: steps[at + 1].id });
   };
 
   /* Back to the card before, taking its question and answer out of the chat if nothing was said since. */
   const lastCard = () => {
     if (!order) return;
-    const before = ORDER_STEPS[ORDER_STEPS.findIndex((s) => s.id === order.step) - 1];
+    const steps = stepsFor(order.draft.kind);
+    const before = steps[steps.findIndex((s) => s.id === order.step) - 1];
     if (!before) return;
     setOrderError("");
     setTurns((all) => (all.at(-1)?.answered === before.id ? all.slice(0, all.at(-2)?.asked === before.id ? -2 : -1) : all));
@@ -178,14 +183,14 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
 
     if ("error" in result) {
       /* Refused: back on the card that needs fixing, if one does. */
-      const refused = ORDER_STEPS.find((s) => stepError(s.id, order.draft, today()))?.id ?? order.step;
+      const refused = stepsFor(order.draft.kind).find((s) => stepError(s.id, order.draft, today()))?.id ?? order.step;
       setOrder({ ...order, step: refused });
       setOrderError(result.error);
       return;
     }
     /* The order has its own page from here; the chat keeps a line saying where it went. */
     setOrder(null);
-    setTurns((before) => [...before, { role: "assistant", text: "Sent. It is under In the wild orders, with your bid." }]);
+    setTurns((before) => [...before, { role: "assistant", text: "Sent. It is under Open orders, with your bid." }]);
     router.push(`/orders/${result.id}`);
   };
 

@@ -9707,16 +9707,63 @@ body[data-wb-rail="collapsed"] .workbench {
   scroll-margin-bottom: 6rem;
 }
 
-/* The market's book, laid out the way the Assets list is: two equal halves
-   that run to the edges of the pane, bids left and asks right of one rule,
-   one line a row, and a line that opens underneath. */
-.marketBook {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  flex: 1;
+/* Market and Open orders: a band with the switch between off the shelf and
+   bounties, then a table that runs to the edges of the pane. The band and
+   every row's first and last cell sit on the one gutter; the rules run edge
+   to edge. A market line opens underneath to its details. */
+.buyerPageBands {
+  --market-gutter: var(--wb-gutter, 1.25rem);
+  max-width: none;
+  padding: 0;
 }
-.marketBook > :last-child {
-  border-left: var(--hairline) solid var(--line-soft);
+/* The band both pages open with: the switch on the left, New order on the right. */
+.orderViews {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding: 0.5rem var(--market-gutter);
+  border-bottom: var(--hairline, 1px) solid var(--line-soft);
+}
+.orderViewsSwitch {
+  display: inline-flex;
+  border: var(--hairline, 1px) solid var(--line-soft);
+}
+.orderViewsSwitch a {
+  padding: 0.4rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.orderViewsSwitch a + a {
+  border-left: var(--hairline, 1px) solid var(--line-soft);
+}
+.orderViewsSwitch a:hover {
+  background: var(--butter-yellow-soft);
+}
+.orderViewsSwitch a[aria-current="page"] {
+  background: var(--blue);
+  color: var(--paper, #fff);
+}
+.buyerPageBands .orderViewsEmpty {
+  margin: 0;
+  padding: 1rem var(--market-gutter);
+}
+/* The account's own orders, ruled to both edges on the same gutter. */
+.buyerPageBands .orderViewsList {
+  margin: 0;
+  width: 100%;
+}
+.buyerPageBands .orderViewsList th:first-child,
+.buyerPageBands .orderViewsList td:first-child {
+  padding-left: var(--market-gutter);
+}
+.buyerPageBands .orderViewsList th:last-child,
+.buyerPageBands .orderViewsList td:last-child {
+  padding-right: var(--market-gutter);
 }
 .marketTable {
   width: 100%;
@@ -9735,6 +9782,8 @@ body[data-wb-rail="collapsed"] .workbench {
   padding: 0.6rem 0.45rem;
   border-bottom: var(--hairline) solid var(--line-soft);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .marketTable td {
   padding: 0.5rem 0.45rem;
@@ -9745,48 +9794,26 @@ body[data-wb-rail="collapsed"] .workbench {
 }
 .marketTable th:first-child,
 .marketTable td:first-child {
-  padding-left: 1.25rem;
-}
-.marketBook > :first-child th:first-child,
-.marketBook > :first-child td:first-child {
-  padding-left: var(--wb-gutter, 1.25rem);
-}
-.marketBook > :last-child th:last-child,
-.marketBook > :last-child td:last-child {
-  padding-right: var(--wb-gutter, 1.25rem);
+  padding-left: var(--market-gutter);
 }
 .marketTable th:last-child,
 .marketTable td:last-child {
-  padding-right: 1.25rem;
+  padding-right: var(--market-gutter);
 }
+/* Price, hours and time are as wide as what they hold; region and rig take
+   a share and scenes takes the rest. */
 .marketTable th:nth-child(1) {
-  width: 18%;
+  width: 7rem;
 }
 .marketTable th:nth-child(2) {
-  width: 8%;
-}
-.marketTable th:nth-child(3) {
-  width: 26%;
+  width: 5rem;
 }
 .marketTable th:nth-child(4),
 .marketTable th:nth-child(5) {
-  width: 17%;
+  width: 18%;
 }
 .marketTable th:nth-child(6) {
-  width: 14%;
-}
-/* Each side gives its outer column the room the page gutter takes. */
-.marketBook > :last-child th:nth-child(1) {
-  width: 13%;
-}
-.marketBook > :last-child th:nth-child(3) {
-  width: 25%;
-}
-.marketBook > :last-child th:nth-child(4) {
-  width: 19%;
-}
-.marketBook > :last-child th:nth-child(6) {
-  width: 18%;
+  width: 7rem;
 }
 .marketPrice {
   font-weight: 700;
@@ -9803,13 +9830,28 @@ body[data-wb-rail="collapsed"] .workbench {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
+/* The account's own lines: a light blue line. */
+.marketRowMine td {
+  background: var(--market-mine, #e4edff);
+}
+.marketRowMine:hover td,
+.marketRowMine[aria-expanded="true"] td {
+  background: var(--market-mine-on, #d3e1ff);
+}
 .marketTable .marketDetail td {
   white-space: normal;
+  vertical-align: top;
   background: var(--line-faint);
+}
+/* The link sits under Time and is never cut short like a cell's text. */
+.marketTable .marketDetail td:last-child {
+  overflow: visible;
+  text-overflow: clip;
 }
 .marketFacts {
   display: flex;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.75rem;
   margin: 0;
 }
 .marketFacts div {
@@ -9818,34 +9860,27 @@ body[data-wb-rail="collapsed"] .workbench {
 }
 .marketFacts dt {
   opacity: 0.6;
+  white-space: nowrap;
 }
 .marketFacts dd {
   margin: 0;
-}
-/* The account's own bids and asks: a light blue line. */
-.marketRowMine td {
-  background: var(--market-mine, #e4edff);
-}
-.marketRowMine:hover td,
-.marketRowMine[aria-expanded="true"] td {
-  background: var(--market-mine-on, #d3e1ff);
+  overflow-wrap: anywhere;
 }
 .marketEmpty td {
   opacity: 0.6;
 }
-.buyerPage:has(> .marketBook) {
-  max-width: none;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-.buyerPage > .marketTop {
-  margin: 0;
-  padding: 0.75rem 1.25rem;
-  border-bottom: var(--hairline, 1px) solid var(--line-soft, rgba(36, 36, 121, 0.18));
-}
-/* The Details link sits under Time and is never cut short like a cell's text. */
-.marketTable .marketDetail td:last-child {
-  overflow: visible;
-  text-overflow: clip;
+@media (max-width: 720px) {
+  .marketTable th:nth-child(1) {
+    width: 4.9rem;
+  }
+  .marketTable th:nth-child(2) {
+    width: 3.6rem;
+  }
+  .marketTable th:nth-child(4),
+  .marketTable th:nth-child(5) {
+    width: 20%;
+  }
+  .marketTable th:nth-child(6) {
+    width: 5rem;
+  }
 }

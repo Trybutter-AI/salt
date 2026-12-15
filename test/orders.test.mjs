@@ -31,6 +31,7 @@ import {
   stepAnswer,
   stepError,
   stepTyped,
+  stepsFor,
   unbilledHours,
 } from "../lib/order-terms.mjs";
 
@@ -340,4 +341,24 @@ test("the book lists committed bids and open asks without names, less the hours 
   book = await readBook(sql, Number(buyer));
   assert.equal(book.bids.find((b) => b.id === mine).hours, 120);
   assert.equal((await matchedHours(sql, [mine])).size, 0);
+});
+
+test("an off the shelf order is asked less, and is always non-exclusive with no deadline", () => {
+  assert.deepEqual(stepsFor("shelf").map((s) => s.id), ["scenes", "regions", "rigs", "hours", "bid", "review"]);
+  assert.deepEqual(stepsFor("wild").map((s) => s.id), ORDER_STEPS.map((s) => s.id));
+  assert.equal(emptyDraft("shelf").kind, "shelf");
+  assert.equal(emptyDraft().kind, "wild");
+  assert.equal(cleanDraft({ kind: "nonsense" }).kind, "wild");
+
+  /* What an in the wild order would carry is dropped: rights, deadline, notes, the buyer's own rig. */
+  const draft = { ...emptyDraft("shelf"), scenes: ["food"], rigs: ["stereo", "own"], rigNote: "Ours", hours: "40", bid: "8", dueOn: "2027-03-01", notes: "Knife work", licenses: ["exclusive"] };
+  const read = readOrderForm(draftFields(draft), "2026-12-15");
+  assert.equal(read.ok, true);
+  assert.deepEqual(
+    [read.order.kind, read.order.licenses, read.order.license, read.order.dueOn, read.order.notes, read.order.rigs, read.order.rigNote],
+    ["shelf", ["full"], "full", null, "", ["stereo"], ""],
+  );
+  /* It needs no rights picked, where an in the wild order does. */
+  assert.equal(stepError("review", { ...emptyDraft("shelf"), scenes: ["food"], rigs: ["umi"], hours: "40", bid: "8" }, "2026-12-15"), "");
+  assert.equal(readOrderForm(form(asked), "2026-12-15").order.kind, "wild");
 });

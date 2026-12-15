@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
-import { ORDER_REGIONS, ORDER_RIGS, ORDER_SCENES, listed } from "../../../lib/order-terms.mjs";
+import { Fragment, useState, type ReactNode } from "react";
+import type { OrderView } from "./OrderViews";
+import { ORDER_REGIONS, ORDER_RIGS, ORDER_SCENES, dayName, listed, rightsAsked } from "../../../lib/order-terms.mjs";
 
 export type MarketLine = {
   id: number;
@@ -18,20 +19,47 @@ export type MarketLine = {
   party: string;
 };
 
-const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+/** A bounty is a buyer's open in the wild order, so it also carries what the order asked for. */
+export type BountyLine = MarketLine & {
+  kind: "wild" | "shelf";
+  licenses: string[];
+  dueOn: string | null;
+  ordered: number;
+  rigNote: string;
+  notes: string;
+};
 
-/** One side of the book. A line opens to say more about that bid or ask alone. */
-function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
+const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+const count = (n: number) => n.toLocaleString("en-US");
+
+type Fact = [name: string, value: string];
+
+/**
+ * One list of the market: a table that runs to the edges of the pane. A
+ * line opens to its details, one at a time.
+ */
+function List<L extends MarketLine>({
+  price,
+  empty,
+  lines,
+  facts,
+  link,
+}: {
+  price: string;
+  empty: string;
+  lines: L[];
+  facts: (line: L) => Fact[];
+  link?: (line: L) => ReactNode;
+}) {
   const [open, setOpen] = useState<number | null>(null);
   const toggle = (id: number) => setOpen(open === id ? null : id);
 
   return (
-    <div>
       <table className="marketTable">
         <thead>
           <tr>
             <th scope="col" title="Per delivered hour">
-              {ask ? "Ask" : "Bid"}
+              {price}
             </th>
             <th scope="col">Hours</th>
             <th scope="col">Scenes</th>
@@ -45,7 +73,7 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
         <tbody>
           {lines.length === 0 && (
             <tr className="marketEmpty">
-              <td colSpan={6}>{ask ? "No open asks" : "No open bids"}</td>
+              <td colSpan={6}>{empty}</td>
             </tr>
           )}
           {lines.map((line) => {
@@ -68,7 +96,7 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
                   }}
                 >
                   <td className="marketPrice">{usd(line.centsPerHour)}</td>
-                  <td>{line.hours.toLocaleString("en-US")}</td>
+                  <td>{count(line.hours)}</td>
                   <td title={scenes}>
                     {line.mine && <span className="wbSrOnly">Yours: </span>}
                     {scenes}
@@ -81,26 +109,16 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
                   <tr className="marketDetail">
                     <td colSpan={5}>
                       <dl className="marketFacts">
-                        <div>
-                          <dt>Posted by</dt>
-                          <dd>{line.mine ? "Your account" : line.party}</dd>
-                        </div>
-                        {ask && (
-                          <div>
-                            <dt>Footage</dt>
-                            <dd>{line.recorded ? "Recorded" : "To collect"}</dd>
+                        {facts(line).map(([name, value]) => (
+                          <div key={name}>
+                            <dt>{name}</dt>
+                            <dd>{value}</dd>
                           </div>
-                        )}
+                        ))}
                       </dl>
                     </td>
-                    {/* Under the Time column, so it lines up with the row above. "Details", since Open is a time frame. */}
-                    <td>
-                      {!ask && line.mine && (
-                        <Link href={`/orders/${line.id}`} className="portalRowLink">
-                          Details
-                        </Link>
-                      )}
-                    </td>
+                    {/* Under the Time column, so it lines up with the row above. */}
+                    <td>{link?.(line)}</td>
                   </tr>
                 )}
               </Fragment>
@@ -108,19 +126,53 @@ function Side({ lines, ask }: { lines: MarketLine[]; ask: boolean }) {
           })}
         </tbody>
       </table>
-    </div>
   );
 }
 
 /**
- * The open book in two equal halves that run to the edges of the pane: bids
- * on the left, asks on the right, best price at the top of each.
+ * The market, one list at a time: footage that is already recorded and sold
+ * off the shelf, or bounties, the open in the wild orders buyers have put a
+ * price on. The switch between them is the page's (`OrderViews`).
  */
-export default function MarketBook({ bids, asks }: { bids: MarketLine[]; asks: MarketLine[] }) {
+export default function MarketBook({ view, shelf, bounties }: { view: OrderView; shelf: MarketLine[]; bounties: BountyLine[] }) {
+  if (view === "shelf") {
+    return (
+      <List
+        price="Price"
+        empty="Nothing off the shelf yet"
+        lines={shelf}
+        facts={(line) => [
+          ["Posted by", line.party],
+          ["Footage", "Recorded"],
+          ["Rights", "Non-exclusive"],
+          ["Hours", count(line.hours)],
+        ]}
+      />
+    );
+  }
   return (
-    <div className="marketBook">
-      <Side lines={bids} ask={false} />
-      <Side lines={asks} ask />
-    </div>
+    <List
+      price="Bid"
+      empty="No open bounties"
+      lines={bounties}
+      facts={(line) => {
+        const facts: Fact[] = [
+          ["Posted by", line.mine ? "Your account" : line.party],
+          ["Rights", rightsAsked(line.licenses)],
+          ["Needed by", line.dueOn ? dayName(line.dueOn) : "No deadline"],
+          ["Hours", line.hours === line.ordered ? count(line.ordered) : `${count(line.hours)} open of ${count(line.ordered)}`],
+        ];
+        if (line.rigNote) facts.push(["Rig", line.rigNote]);
+        if (line.notes) facts.push(["Tasks", line.notes]);
+        return facts;
+      }}
+      link={(line) =>
+        line.mine && (
+          <Link href={`/orders/${line.id}`} className="portalRowLink">
+            Details
+          </Link>
+        )
+      }
+    />
   );
 }
