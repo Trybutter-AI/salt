@@ -14,9 +14,9 @@ name. Change the two together.
 ## Buyer app
 
 Signed out, the site is the public one: the curated cards on `/` and the
-request form. Signed in, `/` goes to `/start`, and five sections sit down the
-left (`app/(buyer)/layout.tsx`): Get started, the sample room, SOWs and licenses,
-delivery and settings. Signed out, each goes to the sign-in form and back.
+request form. Signed in, `/` goes to `/start`, and the sections sit down the
+left (`app/(buyer)/layout.tsx`): Get started, the sample room, work orders,
+SOWs and licenses, delivery and settings. Signed out, each goes to the sign-in form and back.
 
 ### Buyer accounts
 
@@ -157,6 +157,79 @@ named for the cart this used to be. Footage collected for the buyer's company
 is not listed here; `/samples/footage/[fileId]` is only the gate in front of
 the bucket, described under Assignments.
 
+### Work orders
+
+`/orders` is where an account commissions footage. **New order** asks what to
+record: scenes, where, the hardware rig, how many hours, by when, on what
+rights, any tasks or notes, and a bid: the most the account pays per
+delivered hour (`lib/order-terms.mjs` holds the choices and the check). Any
+member can place one. An owner's or admin's is committed as it is placed and
+goes on the market at once; a member's waits as Quoted for one of them to
+accept the price. It belongs to the account, so every member sees it.
+
+`/market` is the open book: what workspaces ask and what buyers bid, per
+delivered hour, with the hours still open and without names (`lib/market.mjs`).
+Asks are posted in Butter App (`market_asks`): work a workspace will collect, or
+one of its listings, marked Recorded, which is sold as it stands under a
+listing license and only to an order for a non-exclusive license. The Butter Market service
+(`butter-market`) pairs an ask with a bid that covers it and sends the
+workspace a SOW invite; when the workspace accepts, the work is linked to the
+order by itself. An order's page shows how many of its hours are matched. An
+order nothing is matched to can still be cancelled.
+
+An order moves through six stages, drawn across the top of its page:
+
+| Stage | What happened |
+|---|---|
+| Requested | The buyer sent it. |
+| Quoted | It has a price (its bid, or one Butter put on it) that no owner or admin has accepted. |
+| Confirmed | An owner or admin committed to the price. It is a bid on the market. |
+| Collecting | Butter linked the work orders in Butter App that collect for it. |
+| Delivering | The first batch landed. |
+| Complete | Butter closed it. |
+
+Only requested, quoted, accepted, complete and cancelled are stored. Whether
+an accepted order is confirmed, collecting or delivering is read off the
+footage each time. A buyer can cancel until a price is accepted; after that
+it is Butter's to end.
+
+Nothing here works out a price. Butter answers each order through
+`POST /api/admin/buyer-orders` with `ADMIN_TOKEN` as a bearer:
+
+    { "quote": { "order": 7, "rate_cents_per_hour": 1200, "note": "...", "agreement_url": "https://..." } }
+    { "link": { "order": 7, "contract": 345 } }
+    { "unlink": { "order": 7, "contract": 345 } }
+    { "bill": { "order": 7 } }
+    { "complete": 7 }
+    { "cancel": 7 }
+
+`quote` can be sent again until the buyer accepts. `link` names a work order
+in the seller app (a `contracts` id) as collecting for the buyer's order, and
+is refused before the buyer has accepted; a child order is counted with the
+work order it was handed down from, so only that one is linked. `bill` asks
+the buyer to pay for every delivered hour not yet billed, at the order's
+price, never past the hours ordered; `hours` or `amount_cents` bill something
+else, such as a deposit. `GET` lists every order with its progress, what has
+been billed and the work linked to it. Nobody is emailed when an order is
+placed or priced.
+
+The order's page shows four figures under Delivery, counted by
+`lib/order-progress.mjs` from the seller app's tables along contract →
+assignment → recording: **Recorded** (uploaded), **Ready to send** (staged
+in the seller app and in no finished batch), **Delivered** (in a batch that
+finished), against the hours ordered, then a line for each day a delivery
+landed and where deliveries go. A recording counts for its longest file, and
+a delivered one for the length written down when it was sent. The page asks
+for itself again every thirty seconds while it is on screen. Which workspace
+collects, and what Butter pays it, are never read.
+
+Linking does not start collection or a delivery: the assignments and the
+batches are still made in the seller app, and the delivery service still does
+not read the buyer's delivery details. The seller app can make the link
+itself: a SOW invite sent there with `buyer_order` (its
+`POST /api/admin/sow-invites`) is linked to the order when the workspace
+accepts it, so `link` here is only for work that was not offered that way.
+
 ### SOWs and licenses
 
 `/licenses` lists the company's open rows in the seller app's `contracts`
@@ -181,10 +254,13 @@ this table. Whoever sets a delivery up reads the details with
 
 ### Payment
 
-Hidden for now: `PAYMENT_OPEN` in `lib/payments.ts` is `false` until Stripe is
-set up and a payment has been taken end to end. While it is off the page is
-not in the sidebar, `/payment` is a 404, and the chat does not mention it.
-What follows is how it works once it is on.
+Hidden unless `BUYER_PAYMENTS_OPEN` is `1`, which is for once Stripe is set
+up and a payment has been taken end to end. While it is off the page is not
+in the sidebar, `/payment` is a 404, an order's page shows no bills, and the
+chat does not mention it. What follows is how it works once it is on.
+
+A row can be for a work order (`bill`, above). It then also shows on that
+order's page with its own Pay button, which comes back to the order.
 
 `/payment` lists what the company owes Butter for delivery and what it has
 paid. There is no price list: an amount exists once Butter puts one on the
@@ -241,13 +317,15 @@ path that re-checks the session on every hit.
 
 This app owns `buyer_interest`, `buyer_members`, `buyer_sessions`,
 `buyer_cart_items`, `buyer_cart_requests`, `buyer_delivery_endpoints`,
-`buyer_payments`, `sample_index` and `sample_index_state`, and
+`buyer_payments`, `buyer_orders`, `buyer_order_work`, `sample_index` and
+`sample_index_state`, and
 shares `buyers` with the seller app.
 It also reads `providers`, `provider_sessions`, `listings`, the sample room's
 `sample_room_datasets` and `sample_room_items`, `contracts` and
 `contract_listings`, and the footage
 tables (`organizations`, `sites`, `assignments`, `data_episodes`,
-`data_files`, `asset_consents`), which belong to the seller app and share the
+`data_files`, `asset_consents`, `buyer_deliveries`,
+`buyer_delivery_episodes`), which belong to the seller app and share the
 same Postgres; that app creates and migrates them, and nothing here writes to
 them. `test/fixtures/external-tables.sql` writes down the subset this app
 depends on, so the dependency is recorded rather than implicit.

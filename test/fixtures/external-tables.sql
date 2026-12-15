@@ -91,7 +91,10 @@ CREATE TABLE IF NOT EXISTS assignments (
   due_at TIMESTAMPTZ,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  closed_at TIMESTAMPTZ
+  closed_at TIMESTAMPTZ,
+  -- The work order the assignment was written from. No foreign key here only
+  -- because `contracts` is further down this file; the seller app has one.
+  contract_id BIGINT
 );
 
 CREATE TABLE IF NOT EXISTS data_episodes (
@@ -100,6 +103,8 @@ CREATE TABLE IF NOT EXISTS data_episodes (
   assignment_id BIGINT REFERENCES assignments(id) ON DELETE SET NULL,
   capture_id TEXT NOT NULL,
   recorded_at TIMESTAMPTZ,
+  -- Set when the workspace has checked the recording and staged it to send.
+  ready_for_delivery_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (org_id, capture_id)
 );
@@ -200,4 +205,55 @@ CREATE TABLE IF NOT EXISTS contract_listings (
   contract_id BIGINT NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
   listing_id BIGINT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
   PRIMARY KEY (contract_id, listing_id)
+);
+
+-- Deliveries, as a work order's progress reads them. A `buyer_deliveries` row
+-- is one batch sent to a buyer's store, `done` once all of it has landed, and
+-- `buyer_delivery_episodes` is the recordings it carried, each with the
+-- length it had when it went, which outlives the files.
+CREATE TABLE IF NOT EXISTS buyer_deliveries (
+  id BIGSERIAL PRIMARY KEY,
+  partner TEXT NOT NULL,
+  date_folder TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('checking', 'sent', 'done', 'failed', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS buyer_delivery_episodes (
+  delivery_id BIGINT NOT NULL REFERENCES buyer_deliveries(id) ON DELETE CASCADE,
+  episode_id BIGINT NOT NULL REFERENCES data_episodes(id) ON DELETE CASCADE,
+  org_id BIGINT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  assignment_id BIGINT REFERENCES assignments(id) ON DELETE SET NULL,
+  duration_seconds INTEGER,
+  PRIMARY KEY (delivery_id, episode_id)
+);
+
+-- The market, in the seller app: a workspace's ask, the SOW invite a match
+-- sends it, and the match itself (written by the Butter Market service).
+CREATE TABLE IF NOT EXISTS sow_invites (
+  id BIGSERIAL PRIMARY KEY,
+  org_id BIGINT NOT NULL,
+  buyer_order_id BIGINT,
+  status TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE TABLE IF NOT EXISTS market_asks (
+  id BIGSERIAL PRIMARY KEY,
+  org_id BIGINT NOT NULL,
+  listing_id BIGINT,
+  scenes TEXT[] NOT NULL,
+  region TEXT NOT NULL,
+  rigs TEXT[] NOT NULL,
+  hours NUMERIC(10, 1) NOT NULL,
+  ask_cents_per_hour INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open'
+);
+CREATE TABLE IF NOT EXISTS market_matches (
+  id BIGSERIAL PRIMARY KEY,
+  order_id BIGINT NOT NULL,
+  ask_id BIGINT NOT NULL,
+  invite_id BIGINT NOT NULL UNIQUE,
+  hours NUMERIC(10, 1) NOT NULL,
+  bid_cents_per_hour INTEGER NOT NULL,
+  ask_cents_per_hour INTEGER NOT NULL
 );

@@ -22,13 +22,16 @@ export async function payAction(formData: FormData): Promise<void> {
   if (buyer.buyerId === null) redirect("/payment");
 
   const id = Number(formData.get("id"));
+  /* Pay on an order's page comes back to that order. Nothing else is a place to return to. */
+  const from = formData.get("back")?.toString() ?? "";
+  const back = /^\/orders\/\d+$/.test(from) ? from : "/payment";
   let url: string | null = null;
   try {
-    url = await openCheckout({ buyerId: buyer.buyerId, memberId: buyer.memberId, email: buyer.email }, id, await origin());
+    url = await openCheckout({ buyerId: buyer.buyerId, memberId: buyer.memberId, email: buyer.email }, id, await origin(), back);
   } catch (err) {
     console.error("[buyer payment] checkout not opened", err);
-    redirect("/payment?failed=1");
+    redirect(`${back}?failed=1`);
   }
   /* No address: nothing owed under that id, or it was paid in another tab. */
-  redirect(url ?? "/payment");
+  redirect(url ?? back);
 }

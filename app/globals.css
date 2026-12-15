@@ -9469,3 +9469,111 @@ body[data-wb-rail="collapsed"] .workbench {
     border-bottom-color: var(--blue);
   }
 }
+
+/* ── Work orders, in the buyer app ── */
+.buyerPanelTop {
+  margin: 0 0 1.5rem;
+}
+.orderNumber {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.6;
+}
+/* Where an order stands: every stage in a row, the ones behind it filled. */
+.orderSteps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.75rem;
+  border-top: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
+}
+.orderSteps li {
+  padding: 0.7rem 0.75rem 0.7rem 0;
+  font-size: 0.82rem;
+  opacity: 0.45;
+  border-top: var(--rule) solid transparent;
+  margin-top: calc(-1 * var(--hairline));
+}
+.orderSteps li.orderStepDone {
+  opacity: 0.8;
+  border-top-color: var(--blue);
+}
+.orderSteps li[aria-current="step"] {
+  opacity: 1;
+  font-weight: 700;
+  border-top-color: var(--yellow);
+}
+.orderConsequence {
+  font-size: 0.9rem;
+  margin: -0.75rem 0 1rem;
+}
+.orderActions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 1.75rem;
+}
+.orderCancel {
+  margin-top: 0;
+}
+/* The four figures of a delivery: one band, a rule between neighbours. */
+.orderStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  border-top: var(--hairline) solid var(--line);
+}
+.orderStats > div {
+  padding: 1rem 1rem 1rem 0;
+}
+.orderStats > div + div {
+  padding-left: 1rem;
+  border-left: var(--hairline) solid var(--line);
+}
+.orderStats dt {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.orderStats dd {
+  margin: 0.35rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.orderBar {
+  height: 0.5rem;
+  background: var(--line);
+  margin: 0 0 1.25rem;
+}
+.orderBar span {
+  display: block;
+  height: 100%;
+  background: var(--butter-green, #2e7d4f);
+}
+.orderNotes {
+  white-space: pre-wrap;
+}
+fieldset.orderPicks {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+@media (max-width: 780px) {
+  .orderSteps {
+    grid-auto-flow: row;
+  }
+  .orderStats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .orderStats > div:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}

@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 
 /** The buyer app's sections, down the left of each of its pages. */
 /** `due` is null while the Payment page is hidden. */
-export default function BuyerSidebar({ saved, due }: { saved: number; due: number | null }) {
+export default function BuyerSidebar({ saved, quoted, due }: { saved: number; quoted: number; due: number | null }) {
   const pathname = usePathname();
   const items = [
     { href: "/start", label: "Get started", count: 0 },
     { href: "/samples", label: "Sample room", count: saved },
+    { href: "/orders", label: "Work orders", count: quoted },
+    { href: "/market", label: "Market", count: 0 },
     { href: "/licenses", label: "SOWs and licenses", count: 0 },
     { href: "/delivery", label: "Delivery", count: 0 },
     ...(due === null ? [] : [{ href: "/payment", label: "Payment", count: due }]),
