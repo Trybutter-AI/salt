@@ -5,9 +5,7 @@ import {
   ORDER_RIGHTS,
   ORDER_RIGS,
   ORDER_SCENES,
-  ORDER_STEPS,
   cleanDraft,
-  stepAnswer,
   type OrderDraft,
 } from "./order-terms.mjs";
 import { searchIndex, type SearchResult } from "./search";
@@ -18,17 +16,17 @@ import { searchIndex, type SearchResult } from "./search";
  *
  * The loop runs here, in the request, on the Messages API. Its tools read
  * this app's own database under the buyer's session, so there is nothing for
- * a hosted sandbox to do. Claude has two tools: `search_data`, which
+ * a hosted sandbox to do. Claude has two tools for that: `search_data`, which
  * retrieves from the data index (`searchIndex`), and `show_datasets`, which names the results to draw under
  * its reply. It can only show a dataset a search in this turn returned, so
  * it cannot invent one.
  *
- * An account with a company gets two more, for in the wild orders (footage
+ * An account with a company gets one more, for in the wild orders (footage
  * recorded for the buyer). `start_wild_order` brings up the order's cards in
  * the chat, one at a time: scenes, where, the rig, the rights, the hours.
- * `show_order_card` brings one of them back. The cards and their order are
- * fixed (`ORDER_STEPS`); Claude only decides when they come up and what is
- * already ticked. Nothing is placed here: the buyer sends the order from the
+ * The cards and their order are fixed (`ORDER_STEPS`); Claude only decides
+ * when they come up and what is already ticked. While they are up the chat
+ * box belongs to the cards, so no turn reaches Claude mid-order. Nothing is placed here: the buyer sends the order from the
  * last card.
  *
  * With no `ANTHROPIC_API_KEY` the chat still answers: it searches for the
@@ -45,8 +43,6 @@ export type BuyerState = {
   deliverySet: boolean;
   /** Null while the Payment page is hidden: the guide then leaves payment out. */
   paymentsDue: number | null;
-  /** The in the wild order the buyer has open in the chat, and the card it is on. */
-  order: { draft: OrderDraft; step: string } | null;
 };
 
 /** `order` asks the chat to bring up an order card, with these picks ticked. */
@@ -74,7 +70,7 @@ How it works here, in order:
 Rules:
 - State only what a search returned. Do not invent datasets, hours, prices, dates or terms. Butter quotes prices after a request; you never do.
 - Never say or guess who supplies a dataset.
-- In the wild orders are footage Butter has recorded for the buyer, by working people in real workplaces. If nothing in the index fits, or they want footage recorded for them, say so in a sentence and call start_wild_order. It brings up the order as cards in this chat, one step at a time: scenes, where, the hardware rig, the rights, then the hours. Tick only what they have already told you; leave the rest empty. The cards ask every question, so do not ask those questions yourself or list the choices in text. If they want to change one answer, call show_order_card for that step. The buyer sends the order from the last card. Butter then answers under In the wild orders with a price per delivered hour; once they accept, that page shows collection and delivery as they happen.
+- In the wild orders are footage Butter has recorded for the buyer, by working people in real workplaces. If nothing in the index fits, or they want footage recorded for them, say so in a sentence and call start_wild_order. It brings up the order as cards in this chat, one step at a time: scenes, where, the hardware rig, the rights, then the hours. Tick only what they have already told you; leave the rest empty. The cards ask every question, so do not ask those questions yourself or list the choices in text. While the cards are up the buyer answers them and cannot write to you; Back on a card changes an answer. The buyer sends the order from the last card. Butter then answers under In the wild orders with a price per delivered hour; once they accept, that page shows collection and delivery as they happen.
 - An account with no company yet has no order tools: send it to the Request data form at /data-request.
 - Ask at most one short question when what they need is unclear; otherwise search first.
 - Use the account state below to say what their next step is, when it helps.
@@ -108,8 +104,6 @@ const TOOLS: Anthropic.Tool[] = [
 ];
 
 const ids = (options: { id: string }[]) => options.map((o) => o.id);
-const STEP_IDS = ids(ORDER_STEPS);
-
 const ORDER_TOOLS: Anthropic.Tool[] = [
   {
     name: "start_wild_order",
@@ -129,24 +123,7 @@ const ORDER_TOOLS: Anthropic.Tool[] = [
     },
     strict: true,
   },
-  {
-    name: "show_order_card",
-    description: "Bring one card of the open in the wild order back up, so the buyer can change that answer. Only works while an order is open.",
-    input_schema: {
-      type: "object",
-      properties: { step: { type: "string", enum: STEP_IDS } },
-      required: ["step"],
-      additionalProperties: false,
-    },
-    strict: true,
-  },
 ];
-
-/** The open order as the model is told it: each card's answer so far. */
-function orderLine(order: NonNullable<BuyerState["order"]>): string {
-  const answers = ORDER_STEPS.filter((s) => s.id !== "review").map((s) => `${s.name}: ${stepAnswer(s.id, order.draft) || "not answered"}`);
-  return `An in the wild order is open in the chat, on the ${ORDER_STEPS.find((s) => s.id === order.step)?.name ?? "first"} card. ${answers.join(". ")}.`;
-}
 
 function stateLine(state: BuyerState): string {
   return [
@@ -155,7 +132,6 @@ function stateLine(state: BuyerState): string {
     state.hasCompany ? `${state.agreements} open SOWs or licenses.` : "No company on the account yet, so no SOWs, delivery or payment until Butter links one.",
     state.hasCompany ? (state.deliverySet ? "A delivery destination is saved." : "No delivery destination saved.") : "",
     state.hasCompany && state.paymentsDue !== null ? `${state.paymentsDue} payments due. They pay on the Payment page, by card.` : "",
-    state.hasCompany && state.order ? orderLine(state.order) : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -188,7 +164,6 @@ async function plainAnswer(history: ChatTurn[], state: BuyerState): Promise<Agen
   const datasets = (await searchIndex(history[history.length - 1].text)).slice(0, MAX_SHOWN);
   if (datasets.length > 0) return { text: "Here is what matches. Save the ones you want, then send them from the Sample room.", datasets };
   if (!state.hasCompany) return { text: "Nothing in the index matches that. Butter also records data on request: use Request data at the top of the page.", datasets };
-  if (state.order) return { text: "Nothing in the index matches that. Your in the wild order is still open below.", datasets };
   return { text: "Nothing in the index matches that. Butter can record it for you in the wild.", datasets, order: { draft: cleanDraft({}), step: "scenes" } };
 }
 
@@ -252,7 +227,7 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
     messages.push({ role: "assistant", content: response.content as Anthropic.ContentBlockParam[] });
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const call of calls) {
-      const input = (call.input ?? {}) as { query?: unknown; refs?: unknown; step?: unknown; other_scene?: unknown };
+      const input = (call.input ?? {}) as { query?: unknown; refs?: unknown; other_scene?: unknown };
       if (call.name === "search_data" && typeof input.query === "string") {
         const hits = (await searchIndex(input.query.slice(0, 200))).slice(0, 20);
         for (const hit of hits) found.set(hit.ref, hit);
@@ -270,15 +245,6 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
       } else if (call.name === "start_wild_order" && state.hasCompany) {
         order = { draft: cleanDraft({ ...input, otherScene: input.other_scene }), step: "scenes" };
         results.push({ type: "tool_result", tool_use_id: call.id, content: "The Scenes card is up in the chat. The buyer goes through the cards from there." });
-      } else if (call.name === "show_order_card" && state.hasCompany && typeof input.step === "string" && STEP_IDS.includes(input.step)) {
-        const open = order ?? state.order;
-        if (open) order = { draft: open.draft, step: input.step };
-        results.push({
-          type: "tool_result",
-          tool_use_id: call.id,
-          content: open ? `The ${input.step} card is up in the chat.` : "No order is open. Call start_wild_order first.",
-          is_error: !open,
-        });
       } else {
         results.push({ type: "tool_result", tool_use_id: call.id, content: "Unknown tool or bad input.", is_error: true });
       }

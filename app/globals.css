@@ -9633,8 +9633,7 @@ body[data-wb-rail="collapsed"] .workbench {
 .orderCard:hover {
   border-color: var(--blue);
 }
-.orderCard:has(input:is([type="checkbox"], [type="radio"]):checked),
-.orderCard[data-filled] {
+.orderCard:has(input:is([type="checkbox"], [type="radio"]):checked) {
   border-color: var(--blue);
   background: var(--butter-yellow-soft);
 }
@@ -9667,53 +9666,6 @@ body[data-wb-rail="collapsed"] .workbench {
 .orderCardName {
   font-weight: 600;
   padding-right: 1rem;
-}
-.orderCardText {
-  cursor: text;
-  justify-content: space-between;
-}
-.orderCardType {
-  position: relative;
-  display: block;
-}
-.orderCardType :is(input, textarea) {
-  display: block;
-  resize: none;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  caret-color: var(--blue);
-}
-/* Empty and not being typed in: a cursor of its own, blinking where the words will go. */
-.orderCardType:has(:is(input, textarea):placeholder-shown:not(:focus))::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.1em;
-  width: 2px;
-  height: 1.2em;
-  background: var(--blue);
-  animation: orderCaret 1.1s steps(1) infinite;
-}
-@keyframes orderCaret {
-  50% {
-    opacity: 0;
-  }
-}
-.orderCardWide {
-  grid-column: 1 / -1;
-  max-width: 40rem;
-}
-/* A number is typed like any other answer: no spinner. */
-.orderCardType input[type="number"] {
-  appearance: textfield;
-}
-.orderCardType input[type="number"]::-webkit-inner-spin-button {
-  appearance: none;
 }
 .orderFlowFacts {
   max-width: 40rem;
@@ -9750,10 +9702,12 @@ body[data-wb-rail="collapsed"] .workbench {
     animation: none;
     transition: none;
   }
-  .orderCardType::before {
-    animation: none !important;
-  }
 }
 .buyerChatEnd {
   scroll-margin-bottom: 6rem;
+}
+.orderFlow .orderFlowHint {
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.65;
 }

@@ -7,7 +7,18 @@ import OrderCards, { type OpenOrder } from "./OrderCards";
 import { askAction } from "../../actions/agent";
 import { addToCartAction, removeFromCartAction } from "../../actions/cart";
 import { sendOrderAction, type SendOrderResult } from "../../actions/orders";
-import { ORDER_STEPS, cleanDraft, emptyDraft, stepAnswer, stepError, type OrderDraft } from "../../../lib/order-terms.mjs";
+import {
+  ORDER_DEADLINES,
+  ORDER_HOURS,
+  ORDER_STEPS,
+  cleanDraft,
+  emptyDraft,
+  monthsFrom,
+  stepAnswer,
+  stepError,
+  stepTyped,
+  type OrderDraft,
+} from "../../../lib/order-terms.mjs";
 import { clock } from "../../../lib/sample-room-format";
 import type { SearchResult } from "../../../lib/search";
 
@@ -27,7 +38,10 @@ const today = () => new Date().toISOString().slice(0, 10);
  * session, never from anything sent here.
  *
  * An in the wild order is placed here too, as cards the agent brings up one
- * step at a time (`OrderCards`). `startOrder` opens the chat with the first
+ * step at a time (`OrderCards`). While a card is up the box below stops
+ * being the chat: it takes the answer the cards do not have ("Something
+ * else"), or is shut when the card has nothing to type, and its button
+ * moves the order on. `startOrder` opens the chat with the first
  * card already up, which is where New order leads.
  */
 export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: { saved: string[]; canOrder: boolean; startOrder: boolean }) {
@@ -42,6 +56,7 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
   const [sending, setSending] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
@@ -76,6 +91,13 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     endRef.current?.scrollIntoView({ block: "end" });
   }, [order, loaded]);
 
+  /* Each new card puts the cursor in the box, when that card can be typed for. */
+  const typing = order ? stepTyped(order.step, order.draft) : null;
+  const typingField = typing?.field;
+  useEffect(() => {
+    if (typingField) boxRef.current?.focus({ preventScroll: true });
+  }, [typingField, order?.step]);
+
   useEffect(() => {
     if (turns.length === 0) return;
     sessionStorage.setItem(STORE, JSON.stringify(turns));
@@ -92,10 +114,9 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     setDraft("");
     setError("");
     setPending(true);
-    const result = await askAction(
-      next.map((t) => ({ role: t.role, text: t.text, refs: t.datasets?.map((d) => d.ref) })),
-      order
-    ).catch(() => ({ error: "That did not go through. Try again." }));
+    const result = await askAction(next.map((t) => ({ role: t.role, text: t.text, refs: t.datasets?.map((d) => d.ref) }))).catch(() => ({
+      error: "That did not go through. Try again.",
+    }));
     setPending(false);
 
     if ("error" in result) {
@@ -195,6 +216,24 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
       };
     });
 
+  /* What the box shows for the card that is up. A picked card's amount or day is the card's to show, not the box's. */
+  const review = order?.step === "review";
+  const typedValue = (() => {
+    if (!order || !typing) return "";
+    const value = order.draft[typing.field];
+    if (typing.field === "hours") return ORDER_HOURS.includes(value) ? "" : value;
+    if (typing.field === "dueOn") return ORDER_DEADLINES.some((d) => monthsFrom(today(), d.months) === value) ? "" : value;
+    return value;
+  })();
+  const boxAsk = !order ? "Describe the data you need" : (typing?.ask ?? (review ? "" : "Pick from the cards"));
+
+  const submit = (e: React.FormEvent) => {
+    if (!order) return ask(e);
+    e.preventDefault();
+    if (review) sendOrder();
+    else nextCard();
+  };
+
   const clear = () => {
     sessionStorage.removeItem(STORE);
     setTurns([]);
@@ -236,9 +275,7 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
             error={orderError}
             pending={sending}
             onChange={changeOrder}
-            onNext={nextCard}
             onBack={lastCard}
-            onSend={sendOrder}
             onCancel={() => setOrder(null)}
           />
         )}
@@ -246,20 +283,25 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
         <div ref={endRef} className="buyerChatEnd" />
       </div>
 
-      <form onSubmit={ask} className="buyerChatBox">
+      {/* The chat box. While an order card is up it takes that card's typed answer instead, and is shut when there is none. */}
+      <form onSubmit={submit} className="buyerChatBox" noValidate>
         <input
-          type="text"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Describe the data you need"
-          aria-label="Describe the data you need"
+          ref={boxRef}
+          type={typing?.kind === "date" ? "date" : "text"}
+          inputMode={typing?.kind === "decimal" ? "decimal" : undefined}
+          min={typing?.kind === "date" ? today() : undefined}
+          value={order ? typedValue : draft}
+          onChange={(e) => (order && typing ? changeOrder({ ...order.draft, [typing.field]: e.target.value }) : setDraft(e.target.value))}
+          placeholder={boxAsk}
+          aria-label={boxAsk || "Describe the data you need"}
           autoFocus={!startOrder}
-          maxLength={2000}
+          maxLength={typing?.max ?? 2000}
           autoComplete="off"
+          disabled={Boolean(order) && !typing}
           className="formInput"
         />
-        <button type="submit" className="buyerBtn" disabled={pending || !draft.trim()}>
-          Send
+        <button type="submit" className="buyerBtn" disabled={order ? sending || pending : pending || !draft.trim()}>
+          {order && !review ? "Next" : "Send"}
         </button>
       </form>
       {error && (

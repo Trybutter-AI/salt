@@ -28,6 +28,7 @@ import {
   rightsAsked,
   stepAnswer,
   stepError,
+  stepTyped,
   unbilledHours,
 } from "../lib/order-terms.mjs";
 
@@ -84,7 +85,7 @@ test("rights can be exclusive only, or non-exclusive as well, and the order is f
 test("the cards take an order one step at a time, each holding back only its own answer", () => {
   const today = "2026-12-14";
   const draft = emptyDraft();
-  assert.deepEqual(ORDER_STEPS.map((s) => s.id), ["scenes", "regions", "rigs", "licenses", "hours", "due", "notes", "review"]);
+  assert.deepEqual(ORDER_STEPS.map((s) => s.id), ["scenes", "regions", "rigs", "licenses", "hours", "due", "bid", "notes", "review"]);
 
   assert.equal(stepError("scenes", draft, today), "Pick a scene, or name one.");
   draft.otherScene = "Bakeries";
@@ -117,12 +118,33 @@ test("the cards take an order one step at a time, each holding back only its own
   assert.equal(stepError("due", draft, today), "");
   assert.equal(stepAnswer("due", draft), "By 14 Mar 2027");
   assert.equal(stepAnswer("notes", draft), "None");
+
+  /* A bid is the buyer's own price, or left to Butter. */
+  assert.equal(stepAnswer("bid", draft), "Butter quotes");
+  draft.bid = "cheap";
+  assert.equal(stepError("bid", draft, today), "Enter a price per hour, in US dollars.");
+  draft.bid = "$12.5";
+  assert.equal(stepError("bid", draft, today), "");
+  assert.equal(stepAnswer("bid", draft), "US$12.50 per hour");
   assert.equal(stepError("review", draft, today), "");
 
   const read = readOrderForm(draftFields(draft), today);
   assert.equal(read.ok, true);
   assert.equal(read.order.title, "Bakeries, 40 hours");
   assert.equal(read.order.countries, "");
+  assert.equal(read.order.bidCents, 1250);
+});
+
+test("the chat box takes what the cards lack, and is shut on a card with nothing to type", () => {
+  const draft = emptyDraft();
+  assert.equal(stepTyped("scenes", draft).field, "otherScene");
+  assert.equal(stepTyped("regions", draft), null);
+  assert.equal(stepTyped("rigs", draft), null);
+  assert.equal(stepTyped("rigs", { ...draft, rigs: ["own"] }).field, "rigNote");
+  assert.equal(stepTyped("licenses", draft), null);
+  assert.deepEqual([stepTyped("hours", draft).kind, stepTyped("due", draft).kind, stepTyped("notes", draft).field], ["decimal", "date", "notes"]);
+  assert.equal(stepTyped("bid", draft).field, "bid");
+  assert.equal(stepTyped("review", draft), null);
 });
 
 test("a draft from the browser or the agent keeps only choices that exist", () => {

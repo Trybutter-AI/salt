@@ -175,22 +175,27 @@ step at a time (`ORDER_STEPS` in `lib/order-terms.mjs`, drawn by
 4. Rights: Exclusive, Non-exclusive, or both. Exclusive alone is exclusive
    only. `licenses` keeps what was picked; `license` is the one type the
    order is filed under, the looser of them.
-5. Hours: a few amounts as cards, or another typed.
+5. Hours: a few amounts as cards, or another.
 6. Needed by: no deadline, one, three or six months, or another day.
-7. Tasks and notes, which can be left empty.
+7. Bid: what the buyer offers per delivered hour, or a card that leaves the
+   price to Butter. No prices are offered. It is kept in
+   `bid_cents_per_hour`; Butter's price is still set by `quote`.
+8. Tasks and notes, which can be left empty.
 
-Nothing on a card is a boxed form field: a card that takes typing shows a
-blinking cursor instead.
+Cards are only picked, never typed in. While a card is up the chat box
+stops being the chat: it takes the answer the cards do not have (another
+scene, the buyer's own rig, another amount or day, the bid, the notes;
+`stepTyped`), it is shut on a card with nothing to type, and its button is
+**Next**. The last card reads the order back and the button is **Send**.
+Each answer is said in the chat as the buyer's turn.
 
-The last card reads the order back, and **Send** places it. Each answer is
-said in the chat as the buyer's turn, and the chat box stays open for
-questions throughout. The steps and their choices are fixed; the agent only
-decides when they come up. It has two tools for that (`lib/agent.ts`):
-`start_wild_order` brings up the first card, with anything the buyer already
-said ticked, and `show_order_card` brings one card back to change an answer.
-**New order** on `/orders` opens the chat with the first card already up
-(`/start?order=new`). With no `ANTHROPIC_API_KEY` the cards still come up,
-from New order or when a search finds nothing.
+The steps and their choices are fixed; the agent only decides when they come
+up. It has one tool for that (`lib/agent.ts`): `start_wild_order` brings up
+the first card, with anything the buyer already said ticked. No turn reaches
+the agent while an order is open. **New order** on `/orders` opens the chat
+with the first card already up (`/start?order=new`). With no
+`ANTHROPIC_API_KEY` the cards still come up, from New order or when a search
+finds nothing.
 
 Any member can place one. It belongs to the account, so every member sees it.
 
