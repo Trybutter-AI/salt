@@ -6,12 +6,21 @@ import { answer, cleanHistory, type AgentReply, type BuyerState } from "../../li
 import { cartRefs } from "../../lib/cart";
 import { getDelivery } from "../../lib/delivery";
 import { listBuyerLicenses } from "../../lib/licenses";
+import { ORDER_STEPS, cleanDraft } from "../../lib/order-terms.mjs";
 import { countDue, PAYMENT_OPEN } from "../../lib/payments";
 
 export type AskResult = (AgentReply & { saved: string[] }) | { error: string };
 
+/** The order the browser says is open in the chat, cut down to choices that exist. */
+function readOpenOrder(raw: unknown): BuyerState["order"] {
+  if (!raw || typeof raw !== "object") return null;
+  const { step, draft } = raw as Record<string, unknown>;
+  if (!ORDER_STEPS.some((s) => s.id === step)) return null;
+  return { step: step as string, draft: cleanDraft(draft) };
+}
+
 /** One turn of the Get started chat. The browser sends the conversation so far; the buyer comes from the session. */
-export async function askAction(history: unknown): Promise<AskResult> {
+export async function askAction(history: unknown, openOrder?: unknown): Promise<AskResult> {
   const buyer = await verifyBuyerSession();
   if (!buyer) return { error: "Log in again to continue." };
 
@@ -31,6 +40,7 @@ export async function askAction(history: unknown): Promise<AskResult> {
     agreements: agreements.length,
     deliverySet: delivery !== null,
     paymentsDue: due,
+    order: readOpenOrder(openOrder),
   };
 
   try {

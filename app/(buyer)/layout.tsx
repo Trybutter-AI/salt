@@ -14,7 +14,7 @@ export default async function BuyerAppLayout({ children }: { children: React.Rea
   const buyer = await verifyBuyerSession();
   if (!buyer) return <>{children}</>;
 
-  /* Beside Work orders: the ones with a price waiting on an answer. */
+  /* Beside In the wild orders: the ones with a price waiting on an answer. */
   const [saved, quoted, due] = await Promise.all([
     listCart(buyer).then((lines) => lines.length),
     buyer.buyerId === null ? 0 : countQuoted(buyer.buyerId),

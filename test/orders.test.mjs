@@ -15,7 +15,20 @@ import { promisify } from "node:util";
 import { after, test } from "node:test";
 import postgres from "postgres";
 import { readDeliveries, readProgress } from "../lib/order-progress.mjs";
-import { costCents, hoursOf, orderStage, readOrderForm, unbilledHours } from "../lib/order-terms.mjs";
+import {
+  ORDER_STEPS,
+  cleanDraft,
+  costCents,
+  draftFields,
+  emptyDraft,
+  hoursOf,
+  orderStage,
+  readOrderForm,
+  rightsAsked,
+  stepAnswer,
+  stepError,
+  unbilledHours,
+} from "../lib/order-terms.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const url = process.env.DATABASE_URL;
@@ -32,7 +45,7 @@ const form = (fields) => {
   for (const [name, value] of Object.entries(fields)) for (const v of [value].flat()) data.append(name, v);
   return data;
 };
-const asked = { scenes: ["food", "retail"], regions: "africa", rigs: "head", hours: "120", license: "exclusive" };
+const asked = { scenes: ["food", "retail"], regions: "africa", rigs: "stereo", hours: "120", licenses: "exclusive" };
 
 test("reads an order as it was picked, and names it", () => {
   const read = readOrderForm(form({ ...asked, dueOn: "2027-03-01", notes: "  Knife work  " }), "2026-12-14");
@@ -45,16 +58,64 @@ test("reads an order as it was picked, and names it", () => {
 });
 
 test("refuses an order that says too little, field by field", () => {
-  const read = readOrderForm(form({ scenes: "not-a-scene", rigs: "own", hours: "0", license: "listing", dueOn: "2026-12-14" }), "2026-12-14");
+  const read = readOrderForm(form({ scenes: "not-a-scene", rigs: "own", hours: "0", licenses: "assignment", dueOn: "2026-12-14" }), "2026-12-14");
   assert.equal(read.ok, false);
-  assert.deepEqual(Object.keys(read.errors).sort(), ["dueOn", "hours", "license", "rigNote", "scenes"]);
+  assert.deepEqual(Object.keys(read.errors).sort(), ["dueOn", "hours", "licenses", "rigNote", "scenes"]);
 });
 
 test("takes a scene the list does not have, and a rig of the buyer's own once described", () => {
-  const read = readOrderForm(form({ otherScene: "Bakeries", rigs: "own", rigNote: "Two wrist cameras, shipped", hours: "12.25", license: "full" }), "2026-12-14");
+  const read = readOrderForm(form({ otherScene: "Bakeries", rigs: "own", rigNote: "Two wrist cameras, shipped", hours: "12.25", licenses: "full" }), "2026-12-14");
   assert.equal(read.ok, true);
   assert.equal(read.order.hours, 12.3);
   assert.equal(read.order.title, "Bakeries, 12.3 hours");
+});
+
+test("rights can be exclusive only, or non-exclusive as well, and the order is filed under the looser", () => {
+  const only = readOrderForm(form(asked), "2026-12-14");
+  assert.deepEqual([only.order.licenses, only.order.license], [["exclusive"], "exclusive"]);
+  assert.equal(rightsAsked(only.order.licenses), "Exclusive only");
+
+  const either = readOrderForm(form({ ...asked, licenses: ["full", "exclusive"] }), "2026-12-14");
+  assert.deepEqual([either.order.licenses, either.order.license], [["full", "exclusive"], "full"]);
+  assert.equal(rightsAsked(either.order.licenses), "Exclusive or non-exclusive");
+});
+
+test("the cards take an order one step at a time, each holding back only its own answer", () => {
+  const today = "2026-12-14";
+  const draft = emptyDraft();
+  assert.deepEqual(ORDER_STEPS.map((s) => s.id), ["scenes", "regions", "rigs", "licenses", "amount", "review"]);
+
+  assert.equal(stepError("scenes", draft, today), "Pick a scene, or name one.");
+  draft.otherScene = "Bakeries";
+  assert.equal(stepError("scenes", draft, today), "");
+  assert.equal(stepAnswer("scenes", draft), "Bakeries");
+
+  /* Nowhere picked is anywhere. */
+  assert.equal(stepError("regions", draft, today), "");
+  assert.equal(stepAnswer("regions", draft), "Anywhere");
+
+  draft.rigs = ["own"];
+  assert.equal(stepError("rigs", draft, today), "Say what the rig is.");
+  draft.rigs = ["umi", "stereo_slam"];
+  assert.equal(stepError("rigs", draft, today), "");
+  assert.equal(stepAnswer("rigs", draft), "UMI, Stereo with SLAM");
+
+  assert.equal(stepError("licenses", draft, today), "Pick the rights.");
+  draft.licenses = ["exclusive"];
+  assert.equal(stepError("amount", draft, today), "Enter how many hours.");
+  draft.hours = "40";
+  assert.equal(stepError("review", draft, today), "");
+
+  const read = readOrderForm(draftFields(draft), today);
+  assert.equal(read.ok, true);
+  assert.equal(read.order.title, "Bakeries, 40 hours");
+  assert.equal(read.order.countries, "");
+});
+
+test("a draft from the browser or the agent keeps only choices that exist", () => {
+  const draft = cleanDraft({ scenes: ["food", "casino"], rigs: "umi", licenses: ["assignment", "full"], otherScene: 7, hours: "12" });
+  assert.deepEqual(draft, { ...emptyDraft(), scenes: ["food"], licenses: ["full"], hours: "12" });
+  assert.deepEqual(cleanDraft(null), emptyDraft());
 });
 
 test("an accepted order is confirmed, then collecting, then delivering", () => {

@@ -157,13 +157,37 @@ named for the cart this used to be. Footage collected for the buyer's company
 is not listed here; `/samples/footage/[fileId]` is only the gate in front of
 the bucket, described under Assignments.
 
-### Work orders
+### In the wild orders
 
-`/orders` is where an account commissions footage. **New order** asks what to
-record: scenes, where, the hardware rig, how many hours, by when, on what
-rights, and any tasks or notes (`lib/order-terms.mjs` holds the choices and
-the check). Any member can place one. It belongs to the account, so every
-member sees it.
+`/orders` is where an account commissions in the wild data: footage recorded
+for it by working people in real workplaces. The app calls these **In the
+wild orders**; Butter App's side of the same thing is a work order.
+
+An order is placed in the Get started chat, on cards the agent brings up one
+step at a time (`ORDER_STEPS` in `lib/order-terms.mjs`, drawn by
+`OrderCards`):
+
+1. Scenes: a card for each kind of workplace, each with its own animation,
+   and a box for one the list does not have. Any number can be picked.
+2. Where: broad regions, any number, none meaning anywhere. No countries.
+3. Hardware rig: the rigs Butter fields (UMI, Stereo, Stereo with SLAM) or
+   the buyer's own, which they then describe.
+4. Rights: Exclusive, Non-exclusive, or both. Exclusive alone is exclusive
+   only. `licenses` keeps what was picked; `license` is the one type the
+   order is filed under, the looser of them.
+5. Hours, a needed-by date, and tasks or notes.
+
+The last card reads the order back, and **Send** places it. Each answer is
+said in the chat as the buyer's turn, and the chat box stays open for
+questions throughout. The steps and their choices are fixed; the agent only
+decides when they come up. It has two tools for that (`lib/agent.ts`):
+`start_wild_order` brings up the first card, with anything the buyer already
+said ticked, and `show_order_card` brings one card back to change an answer.
+**New order** on `/orders` opens the chat with the first card already up
+(`/start?order=new`). With no `ANTHROPIC_API_KEY` the cards still come up,
+from New order or when a search finds nothing.
+
+Any member can place one. It belongs to the account, so every member sees it.
 
 An order moves through six stages, drawn across the top of its page:
 

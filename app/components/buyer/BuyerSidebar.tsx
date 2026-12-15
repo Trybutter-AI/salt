@@ -10,7 +10,7 @@ export default function BuyerSidebar({ saved, quoted, due }: { saved: number; qu
   const items = [
     { href: "/start", label: "Get started", count: 0 },
     { href: "/samples", label: "Sample room", count: saved },
-    { href: "/orders", label: "Work orders", count: quoted },
+    { href: "/orders", label: "In the wild orders", count: quoted },
     { href: "/licenses", label: "SOWs and licenses", count: 0 },
     { href: "/delivery", label: "Delivery", count: 0 },
     ...(due === null ? [] : [{ href: "/payment", label: "Payment", count: due }]),

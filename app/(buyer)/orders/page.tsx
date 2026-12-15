@@ -7,10 +7,10 @@ import { listOrders, orderProgress } from "../../../lib/orders";
 import { money } from "../../../lib/payments";
 import { day } from "../../../lib/format";
 
-export const metadata: Metadata = { title: "Work orders", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "In the wild orders", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-/** Every work order the account has commissioned, with where each stands. */
+/** Every in the wild order the account has commissioned (footage recorded for it), with where each stands. */
 export default async function OrdersPage() {
   const buyer = await requireBuyer("/orders");
   const orders = buyer.buyerId === null ? [] : await listOrders(buyer.buyerId);
@@ -19,11 +19,11 @@ export default async function OrdersPage() {
   return (
     <main className="buyerPage">
       {/* The sidebar names the page; this is for screen readers. */}
-      <h1 className="wbSrOnly">Work orders</h1>
+      <h1 className="wbSrOnly">In the wild orders</h1>
       <LiveRefresh seconds={60} />
 
       {buyer.buyerId === null ? (
-        <p className="wbEmpty">Work orders open once Butter has set up your account.</p>
+        <p className="wbEmpty">In the wild orders open once Butter has set up your account.</p>
       ) : (
         <>
           <p className="buyerPanelTop">
@@ -32,7 +32,7 @@ export default async function OrdersPage() {
             </Link>
           </p>
           {orders.length === 0 ? (
-            <p className="wbEmpty">No work orders.</p>
+            <p className="wbEmpty">No in the wild orders.</p>
           ) : (
             <table className="wbTable buyerList">
               <thead>

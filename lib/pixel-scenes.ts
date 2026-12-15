@@ -294,6 +294,170 @@ const HANDOFF: Scene = {
   ],
 };
 
+/* ── saw: woodwork, cutting stock to length ──────────────────────── */
+
+const PLANK: Sprite = ["y".repeat(16)];
+const TRESTLE: Sprite = ["#.#", "#.#"];
+const SAW: Sprite = ["##.....", "#oooooo", ".o.o.o."];
+const SAWDUST: Sprite = ["o"];
+
+const SAW_CUT: Scene = {
+  statics: [
+    [GROUND, 0, 9],
+    [PLANK, 6, 6],
+    [TRESTLE, 8, 7],
+    [TRESTLE, 17, 7],
+  ],
+  frames: [
+    [[SAW, 8, 3]],
+    [[SAW, 11, 3], [SAWDUST, 14, 7]],
+    [[SAW, 14, 3], [SAWDUST, 14, 8], [SAWDUST, 15, 7]],
+    [[SAW, 11, 3], [SAWDUST, 13, 8], [SAWDUST, 15, 8]],
+  ],
+};
+
+/* ── weld: metalwork, joining two plates ─────────────────────────── */
+
+const BENCH: Sprite = ["o".repeat(18)];
+const SHEET: Sprite = ["#######"];
+const TORCH: Sprite = ["##...", ".##..", "..##.", "...##"];
+const GLOW: Sprite = ["y"];
+const SPARK_UP: Sprite = [".r.", "r.r"];
+
+const WELD: Scene = {
+  statics: [
+    [GROUND, 0, 9],
+    [BENCH, 5, 8],
+    [SHEET, 6, 7],
+    [SHEET, 15, 7],
+  ],
+  frames: [
+    [[TORCH, 8, 2]],
+    [[TORCH, 8, 2], [GLOW, 13, 6], [SPARK, 13, 4]],
+    [[TORCH, 8, 2], [bar(2), 13, 7], [SPARK_UP, 14, 4]],
+    [[TORCH, 8, 2], [bar(2), 13, 7], [GLOW, 14, 6], [SPARK, 15, 3]],
+  ],
+};
+
+/* ── light: electrical, wiring a fitting and switching it on ─────── */
+
+const SWITCH_OFF: Sprite = ["----", "-#.-", "-#.-", "----"];
+const SWITCH_ON: Sprite = ["----", "-.#-", "-.#-", "----"];
+const WIRE: Sprite = ["o".repeat(9)];
+const BULB: Sprite = [".###.", "#...#", "#...#", ".###.", "..#.."];
+const BULB_LIT: Sprite = [".###.", "#yyy#", "#yyy#", ".###.", "..#.."];
+const RAYS: Sprite = ["y.......y", ".........", ".........", "y.......y"];
+
+const LIGHT: Scene = {
+  statics: [
+    [CEILING, 0, 0],
+    [GROUND, 0, 9],
+    [cord(2), 18, 0],
+    [WIRE, 9, 1],
+    [cord(3), 8, 1],
+  ],
+  frames: [
+    [[SWITCH_OFF, 6, 4], [BULB, 16, 2]],
+    [[SWITCH_OFF, 6, 4], [BULB, 16, 2]],
+    [[SWITCH_ON, 6, 4], [BULB_LIT, 16, 2]],
+    [[SWITCH_ON, 6, 4], [BULB_LIT, 16, 2], [RAYS, 14, 2]],
+  ],
+};
+
+/* ── signal: telecom, a mast reaching a handset ──────────────────── */
+
+const MAST: Sprite = ["..#..", "..#..", ".###.", ".#.#.", "#####", "#...#", "#...#"];
+const HANDSET: Sprite = ["###", "#-#", "#-#", "###"];
+const WAVE_S: Sprite = ["r", "r"];
+const WAVE_M: Sprite = ["r", "r", "r", "r"];
+const WAVE_L: Sprite = ["r", "r", "r", "r", "r", "r"];
+
+const SIGNAL: Scene = {
+  statics: [
+    [GROUND, 0, 9],
+    [MAST, 4, 2],
+    [HANDSET, 22, 5],
+  ],
+  frames: [
+    [],
+    [[WAVE_S, 10, 2]],
+    [[WAVE_S, 10, 2], [WAVE_M, 13, 1]],
+    [[WAVE_S, 10, 2], [WAVE_M, 13, 1], [WAVE_L, 16, 0], [bar(1), 23, 6]],
+  ],
+};
+
+/* ── fill: water production, bottles under a tap ─────────────────── */
+
+const TAP: Sprite = ["######", ".....#"];
+const BOTTLE: Sprite = [".--.", "-..-", "-..-", "-..-", "-..-", "----"];
+const BOTTLE_FULL: Sprite = [".--.", "-oo-", "-oo-", "-oo-", "-oo-", "----"];
+const DROP: Sprite = ["o"];
+const level = (n: number): Sprite => Array.from({ length: n }, () => "oo");
+
+const FILL: Scene = {
+  statics: [
+    [GROUND, 0, 9],
+    [TAP, 9, 0],
+    [BOTTLE, 13, 3],
+    [BOTTLE_FULL, 20, 3],
+    [BOTTLE, 5, 3],
+  ],
+  frames: [
+    [[DROP, 14, 2]],
+    [[DROP, 14, 4], [level(1), 14, 7]],
+    [[DROP, 14, 2], [level(2), 14, 6]],
+    [[level(4), 14, 4]],
+  ],
+};
+
+/* ── teach: vocational school, a lesson going up on the board ────── */
+
+const SLATE: Sprite = [
+  "--------------",
+  "-............-",
+  "-............-",
+  "-............-",
+  "-............-",
+  "--------------",
+];
+
+const TEACH: Scene = {
+  statics: [
+    [GROUND, 0, 9],
+    [PERSON, 4, 3],
+    [SLATE, 11, 1],
+  ],
+  frames: [
+    [[bar(3), 13, 2]],
+    [[bar(8), 13, 2]],
+    [[bar(8), 13, 2], [bar(5), 13, 4]],
+    [[bar(8), 13, 2], [bar(10), 13, 4]],
+  ],
+};
+
+/* ── stock: retail, goods going onto a shelf ─────────────────────── */
+
+const SHELF: Sprite = ["-".repeat(13)];
+const POST: Sprite = Array.from({ length: 8 }, () => "-");
+
+const STOCK: Scene = {
+  statics: [
+    [GROUND, 0, 9],
+    [PERSON, 3, 3],
+    [POST, 11, 1],
+    [POST, 23, 1],
+    [SHELF, 11, 4],
+    [SHELF, 11, 8],
+    [BLOCK, 13, 6],
+  ],
+  frames: [
+    [[PARCEL, 8, 5]],
+    [[BLOCK, 17, 6]],
+    [[BLOCK, 17, 6], [PARCEL, 8, 4]],
+    [[BLOCK, 17, 6], [BLOCK, 13, 2], [BLOCK, 18, 2]],
+  ],
+};
+
 /* ── task → scene ────────────────────────────────────────────────── */
 
 export const SCENES = {
@@ -306,6 +470,13 @@ export const SCENES = {
   fold: FOLD,
   turn: TURN,
   handoff: HANDOFF,
+  saw: SAW_CUT,
+  weld: WELD,
+  light: LIGHT,
+  signal: SIGNAL,
+  fill: FILL,
+  teach: TEACH,
+  stock: STOCK,
 } satisfies Record<string, Scene>;
 
 export type SceneKey = keyof typeof SCENES;

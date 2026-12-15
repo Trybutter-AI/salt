@@ -8,11 +8,11 @@ import { requireBuyer } from "../../../../lib/buyer-portal";
 import { canManage } from "../../../../lib/buyer-roles.mjs";
 import { getDelivery } from "../../../../lib/delivery";
 import {
-  ORDER_LICENSES,
   ORDER_REGIONS,
   ORDER_RIGS,
   ORDER_SCENES,
   ORDER_STAGES,
+  rightsAsked,
   costCents,
   hoursOf,
   listed,
@@ -22,7 +22,7 @@ import { getOrder, orderDeliveries, orderProgress } from "../../../../lib/orders
 import { PAYMENT_OPEN, canTakePayment, listPayments, money, settleReturn } from "../../../../lib/payments";
 import { day } from "../../../../lib/format";
 
-export const metadata: Metadata = { title: "Work order", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "In the wild order", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /**
@@ -65,12 +65,13 @@ export default async function OrderPage({
   const canPay = canTakePayment();
 
   const facts: [string, string][] = [
+    ["Data", "In the wild"],
     ["Scenes", listed(ORDER_SCENES, order.scenes, order.otherScene)],
     ["Where", where || "Anywhere"],
     ["Hardware rig", [listed(ORDER_RIGS, order.rigs), order.rigNote].filter(Boolean).join(". ")],
     ["Hours", order.hours.toLocaleString("en-US")],
     ["Needed by", day(order.dueOn) ?? "No date"],
-    ["Rights", listed(ORDER_LICENSES, [order.license])],
+    ["Rights", rightsAsked(order.licenses)],
     ["Tasks and notes", order.notes],
     ["Ordered", [day(order.createdAt.toISOString()), order.placedBy].filter(Boolean).join(" by ")],
   ];
