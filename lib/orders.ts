@@ -67,7 +67,7 @@ function db() {
 
 const COLUMNS = `o.id, o.title, o.scenes, o.other_scene AS "otherScene", o.regions, o.countries, o.rigs,
           o.rig_note AS "rigNote", o.hours, to_char(o.due_on, 'YYYY-MM-DD') AS "dueOn", o.license, o.licenses, o.notes,
-          o.kind, o.status, o.rate_cents_per_hour AS "centsPerHour", o.currency, o.quote_note AS "quoteNote",
+          o.kind, to_char(o.expires_on, 'YYYY-MM-DD') AS "expiresOn", o.status, o.rate_cents_per_hour AS "centsPerHour", o.currency, o.quote_note AS "quoteNote",
           o.agreement_url AS "agreementUrl", m.email AS "placedBy", o.created_at AS "createdAt",
           o.quoted_at AS "quotedAt", o.accepted_at AS "acceptedAt"`;
 
@@ -113,11 +113,11 @@ export async function placeOrder(
 ): Promise<number> {
   const [row] = await db()<{ id: string }[]>`
     INSERT INTO buyer_orders (buyer_id, member_id, title, scenes, other_scene, regions, countries, rigs, rig_note,
-                              hours, due_on, license, licenses, notes, kind, rate_cents_per_hour, status, quoted_at,
+                              hours, due_on, license, licenses, notes, kind, expires_on, rate_cents_per_hour, status, quoted_at,
                               accepted_at, accepted_by)
     VALUES (${buyer.buyerId}, ${buyer.memberId}, ${order.title}, ${order.scenes}, ${order.otherScene},
             ${order.regions}, ${order.countries}, ${order.rigs}, ${order.rigNote},
-            ${order.hours}, ${order.dueOn}, ${order.license}, ${order.licenses}, ${order.notes}, ${order.kind}, ${order.bidCents},
+            ${order.hours}, ${order.dueOn}, ${order.license}, ${order.licenses}, ${order.notes}, ${order.kind}, ${order.expiresOn}, ${order.bidCents},
             ${buyer.commits ? "accepted" : "quoted"}, now(),
             ${buyer.commits ? db()`now()` : null}, ${buyer.commits ? buyer.memberId : null})
     RETURNING id
@@ -144,6 +144,25 @@ export async function cancelOrder(buyerId: number, orderId: number): Promise<boo
   const taken = await matchedHours(db(), [orderId]);
   const rows = await db()`
     UPDATE buyer_orders SET status = 'cancelled', cancelled_at = now()
+    WHERE id = ${orderId} AND buyer_id = ${buyerId}
+      AND (status IN ('requested', 'quoted')
+           OR (status = 'accepted' AND ${!taken.has(orderId)}
+               AND NOT EXISTS (SELECT 1 FROM buyer_order_work w WHERE w.order_id = buyer_orders.id)))
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
+/**
+ * Changes the bid on an order nothing has been matched to, and the day an
+ * off the shelf order stands until. The same orders that can be cancelled.
+ */
+export async function changeOrder(buyerId: number, orderId: number, change: { bidCents: number; expiresOn: string | null }): Promise<boolean> {
+  const taken = await matchedHours(db(), [orderId]);
+  const rows = await db()`
+    UPDATE buyer_orders
+    SET rate_cents_per_hour = ${change.bidCents},
+        expires_on = CASE WHEN kind = 'shelf' THEN ${change.expiresOn}::date ELSE expires_on END
     WHERE id = ${orderId} AND buyer_id = ${buyerId}
       AND (status IN ('requested', 'quoted')
            OR (status = 'accepted' AND ${!taken.has(orderId)}

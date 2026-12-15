@@ -20,12 +20,15 @@ import {
   ORDER_STEPS,
   cleanDraft,
   costCents,
+  daysFrom,
   draftFields,
   emptyDraft,
   timeframeOf,
   monthsFrom,
   hoursOf,
   orderStage,
+  orderStatusName,
+  readOrderChange,
   readOrderForm,
   rightsAsked,
   stepAnswer,
@@ -310,7 +313,7 @@ test("the book lists committed bids and open asks without names, less the hours 
   assert.deepEqual(book.asks, [
     {
       id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80,
-      centsPerHour: 600, mine: false, recorded: false, timeframe: "< 1 wk", party: partyCode("seller", 41),
+      centsPerHour: 600, mine: false, recorded: false, timeframe: "< 1 wk", party: partyCode("seller", 41), expiresOn: null,
     },
   ]);
   /* Who posted a line is a code and no more; a bid's time frame is what its deadline allows. */
@@ -344,21 +347,49 @@ test("the book lists committed bids and open asks without names, less the hours 
 });
 
 test("an off the shelf order is asked less, and is always non-exclusive with no deadline", () => {
-  assert.deepEqual(stepsFor("shelf").map((s) => s.id), ["scenes", "regions", "rigs", "hours", "bid", "review"]);
+  assert.deepEqual(stepsFor("shelf").map((s) => s.id), ["scenes", "regions", "rigs", "hours", "bid", "expires", "review"]);
   assert.deepEqual(stepsFor("wild").map((s) => s.id), ORDER_STEPS.map((s) => s.id));
   assert.equal(emptyDraft("shelf").kind, "shelf");
   assert.equal(emptyDraft().kind, "wild");
   assert.equal(cleanDraft({ kind: "nonsense" }).kind, "wild");
 
   /* What an in the wild order would carry is dropped: rights, deadline, notes, the buyer's own rig. */
-  const draft = { ...emptyDraft("shelf"), scenes: ["food"], rigs: ["stereo", "own"], rigNote: "Ours", hours: "40", bid: "8", dueOn: "2027-03-01", notes: "Knife work", licenses: ["exclusive"] };
+  const draft = { ...emptyDraft("shelf"), scenes: ["food"], rigs: ["stereo", "own"], rigNote: "Ours", hours: "40", bid: "8", dueOn: "2027-03-01", notes: "Knife work", licenses: ["exclusive"], expiresOn: "2026-12-15" };
   const read = readOrderForm(draftFields(draft), "2026-12-15");
   assert.equal(read.ok, true);
   assert.deepEqual(
-    [read.order.kind, read.order.licenses, read.order.license, read.order.dueOn, read.order.notes, read.order.rigs, read.order.rigNote],
-    ["shelf", ["full"], "full", null, "", ["stereo"], ""],
+    [read.order.kind, read.order.licenses, read.order.license, read.order.dueOn, read.order.notes, read.order.rigs, read.order.rigNote, read.order.expiresOn],
+    ["shelf", ["full"], "full", null, "", ["stereo"], "", "2026-12-15"],
   );
-  /* It needs no rights picked, where an in the wild order does. */
-  assert.equal(stepError("review", { ...emptyDraft("shelf"), scenes: ["food"], rigs: ["umi"], hours: "40", bid: "8" }, "2026-12-15"), "");
+  /* It needs no rights picked, where an in the wild order does. It does need a day to stand until: today, a day order, is the soonest. */
+  const bare = { ...emptyDraft("shelf"), scenes: ["food"], rigs: ["umi"], hours: "40", bid: "8" };
+  assert.equal(stepError("expires", bare, "2026-12-15"), "Pick when it expires.");
+  assert.equal(stepError("expires", { ...bare, expiresOn: "2026-12-14" }, "2026-12-15"), "Pick today or a later day.");
+  assert.equal(stepError("review", { ...bare, expiresOn: "2026-12-15" }, "2026-12-15"), "");
+  assert.equal(stepAnswer("expires", { ...bare, expiresOn: "2026-12-22" }), "Until 22 Dec 2026");
+  assert.equal(daysFrom("2026-12-28", 7), "2027-01-04");
+  assert.equal(readOrderForm(form(asked), "2026-12-15").order.expiresOn, null);
   assert.equal(readOrderForm(form(asked), "2026-12-15").order.kind, "wild");
+});
+
+test("an open order's bid can be changed, and an off the shelf order's expiry with it", () => {
+  assert.deepEqual(readOrderChange(form({ bid: "US$9.50" }), "wild", "2026-12-15"), { ok: true, bidCents: 950, expiresOn: null });
+  assert.deepEqual(readOrderChange(form({ bid: "7", expiresOn: "2026-12-20" }), "shelf", "2026-12-15"), { ok: true, bidCents: 700, expiresOn: "2026-12-20" });
+  assert.equal(readOrderChange(form({ bid: "" }), "wild", "2026-12-15").error, "Enter your bid per hour.");
+  assert.equal(readOrderChange(form({ bid: "7" }), "shelf", "2026-12-15").error, "Pick when it expires.");
+  assert.equal(readOrderChange(form({ bid: "7", expiresOn: "2026-12-14" }), "shelf", "2026-12-15").error, "Pick today or a later day.");
+});
+
+test("says where an order stands on the Orders list", () => {
+  const at = (order) => orderStatusName({ kind: "wild", status: "accepted", hours: 100, matched: 0, expiresOn: null, ...order }, "2026-12-15");
+  /* In the wild: open, then partly committed while some hours are still on the market, then committed. */
+  assert.deepEqual([0, 40, 100, 130].map((matched) => at({ matched })), ["Open", "Partly committed", "Committed", "Committed"]);
+  /* Off the shelf: open until its day passes, delivered once it trades, closed when nothing met it. */
+  const shelf = (order) => at({ kind: "shelf", ...order });
+  assert.equal(shelf({ expiresOn: "2026-12-15" }), "Open");
+  assert.equal(shelf({ expiresOn: "2026-12-14" }), "Closed");
+  assert.equal(shelf({ expiresOn: "2026-12-14", matched: 100 }), "Delivered");
+  /* A member's order nobody has accepted is not on the market yet. */
+  assert.equal(at({ status: "quoted" }), "Waiting");
+  assert.equal(at({ status: "complete" }), "Complete");
 });

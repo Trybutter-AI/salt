@@ -9,6 +9,8 @@ import { addToCartAction, removeFromCartAction } from "../../actions/cart";
 import { sendOrderAction, type SendOrderResult } from "../../actions/orders";
 import {
   ORDER_DEADLINES,
+  ORDER_EXPIRIES,
+  daysFrom,
   ORDER_HOURS,
   cleanDraft,
   emptyDraft,
@@ -190,7 +192,7 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     }
     /* The order has its own page from here; the chat keeps a line saying where it went. */
     setOrder(null);
-    setTurns((before) => [...before, { role: "assistant", text: "Sent. It is under Open orders, with your bid." }]);
+    setTurns((before) => [...before, { role: "assistant", text: "Sent. It is under Orders, with your bid." }]);
     router.push(`/orders/${result.id}`);
   };
 
@@ -236,6 +238,7 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     const value = order.draft[typing.field];
     if (typing.field === "hours") return ORDER_HOURS.includes(value) ? "" : value;
     if (typing.field === "dueOn") return ORDER_DEADLINES.some((d) => monthsFrom(today(), d.months) === value) ? "" : value;
+    if (typing.field === "expiresOn") return ORDER_EXPIRIES.some((e) => daysFrom(today(), e.days) === value) ? "" : value;
     return value;
   })();
   const boxAsk = !order ? "Describe the data you need" : (typing?.ask ?? (review ? "" : "Pick from the cards"));

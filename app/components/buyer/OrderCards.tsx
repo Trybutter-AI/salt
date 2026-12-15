@@ -3,6 +3,8 @@
 import TaskPixelScene from "../TaskPixelScene";
 import {
   ORDER_DEADLINES,
+  ORDER_EXPIRIES,
+  daysFrom,
   ORDER_HOURS,
   ORDER_REGIONS,
   ORDER_RIGHTS,
@@ -88,7 +90,7 @@ export default function OrderCards({
     ));
 
   /* One answer out of several: a card that sets the field, and is picked while the field says so. */
-  const choice = (field: "hours" | "dueOn", value: string, name: string) => (
+  const choice = (field: "hours" | "dueOn" | "expiresOn", value: string, name: string) => (
     <label key={name} className="orderCard">
       <input type="radio" name={field} className="wbSrOnly" checked={draft[field] === value} onChange={() => onChange({ ...draft, [field]: value })} />
       <span className="orderCardName">{name}</span>
@@ -105,6 +107,7 @@ export default function OrderCards({
     ["Hours", draft.hours],
     ["Needed by", shelf ? "" : draft.dueOn ? dayName(draft.dueOn) : "No deadline"],
     ["Your bid", bidAsked(draft.bid)],
+    ["Expires", shelf && draft.expiresOn ? (draft.expiresOn === today ? "Today" : dayName(draft.expiresOn)) : ""],
     ["Tasks and notes", shelf ? "" : draft.notes.trim()],
   ];
 
@@ -144,6 +147,10 @@ export default function OrderCards({
             {choice("dueOn", "", "No deadline")}
             {deadlines.map((d) => choice("dueOn", d.day, d.name))}
           </div>
+        )}
+
+        {step.id === "expires" && (
+          <div className="orderCards">{ORDER_EXPIRIES.map((e) => choice("expiresOn", daysFrom(today, e.days), e.name))}</div>
         )}
 
         {review && (

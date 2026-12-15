@@ -3,16 +3,16 @@ import Link from "next/link";
 export type OrderView = "shelf" | "wild";
 
 /** `?view=` as a page reads it. Off the shelf comes first and is where a page opens. */
-export const viewOf = (view: string | string[] | undefined): OrderView => (view === "bounties" ? "wild" : "shelf");
+export const viewOf = (view: string | string[] | undefined): OrderView => (view === "wild" ? "wild" : "shelf");
 
 const VIEWS: { id: OrderView; name: string; query: string }[] = [
   { id: "shelf", name: "Off the shelf", query: "" },
-  { id: "wild", name: "Bounties", query: "?view=bounties" },
+  { id: "wild", name: "In the wild", query: "?view=wild" },
 ];
 
 /**
- * The band at the top of Market and Open orders: a switch between off the
- * shelf and bounties, and New order, which starts an order of the kind on show.
+ * The band at the top of Market and Orders: a switch between off the
+ * shelf and in the wild, and New order, which starts an order of the kind on show.
  */
 export default function OrderViews({ base, view, canOrder }: { base: "/market" | "/orders"; view: OrderView; canOrder: boolean }) {
   return (

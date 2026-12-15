@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import LiveRefresh from "../../../components/buyer/LiveRefresh";
+import OrderChangeForm from "../../../components/buyer/OrderChangeForm";
 import { acceptOrderAction, cancelOrderAction } from "../../../actions/orders";
 import { payAction } from "../../../actions/payment";
 import { requireBuyer } from "../../../../lib/buyer-portal";
@@ -79,6 +80,7 @@ export default async function OrderPage({
     ["Hours", order.hours.toLocaleString("en-US")],
     ["Needed by", order.kind === "shelf" ? "" : (day(order.dueOn) ?? "No deadline")],
     ["Rights", rightsAsked(order.licenses)],
+    ["Expires", day(order.expiresOn) ?? ""],
     ["Tasks and notes", order.notes],
     ["Ordered", [day(order.createdAt.toISOString()), order.placedBy].filter(Boolean).join(" by ")],
   ];
@@ -181,6 +183,18 @@ export default async function OrderPage({
         ) : (
           <p className="wbEmpty">An owner or admin accepts the price.</p>
         ))}
+      {/* While nothing is matched to it, the bid (and an off the shelf order's expiry) can still be changed. */}
+      {order.centsPerHour !== null && order.status !== "complete" && order.status !== "cancelled" && !progress.linked && matched === 0 && manages && (
+        <>
+          <h2 className="buyerH2">Change</h2>
+          <OrderChangeForm
+            id={order.id}
+            bid={(order.centsPerHour / 100).toFixed(2)}
+            expiresOn={order.kind === "shelf" ? (order.expiresOn ?? "") : null}
+            today={new Date().toISOString().slice(0, 10)}
+          />
+        </>
+      )}
       {((order.status === "requested") || (order.status === "accepted" && !progress.linked && matched === 0)) && manages && (
         <form action={cancelOrderAction} className="buyerPanelAction orderCancel">
           <input type="hidden" name="id" value={order.id} />

@@ -9,9 +9,10 @@ export const metadata: Metadata = { title: "Market", robots: { index: false, fol
 export const dynamic = "force-dynamic";
 
 /**
- * The market, without names, one list at a time: footage sold off the shelf,
- * or bounties, the open in the wild orders buyers have put a price on. New
- * order starts an order of the kind on show.
+ * The market, without names, one list at a time. Off the shelf: asks and
+ * bids for footage already recorded. In the wild: the open orders buyers
+ * have put a price on for footage recorded for them. New order starts an
+ * order of the kind on show.
  */
 export default async function MarketPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
   const buyer = await requireBuyer("/market");
@@ -24,7 +25,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
       <h1 className="wbSrOnly">Market</h1>
       <LiveRefresh seconds={60} />
       <OrderViews base="/market" view={view} canOrder={buyer.buyerId !== null} />
-      <MarketBook view={view} shelf={book.asks.filter((ask) => ask.recorded)} bounties={book.bids.filter((bid) => bid.kind === "wild")} />
+      <MarketBook view={view} asks={book.asks.filter((ask) => ask.recorded)} bids={book.bids} today={new Date().toISOString().slice(0, 10)} />
     </main>
   );
 }

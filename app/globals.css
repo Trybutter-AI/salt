@@ -9707,8 +9707,8 @@ body[data-wb-rail="collapsed"] .workbench {
   scroll-margin-bottom: 6rem;
 }
 
-/* Market and Open orders: a band with the switch between off the shelf and
-   bounties, then a table that runs to the edges of the pane. The band and
+/* Market and Orders: a band with the switch between off the shelf and
+   in the wild, then a table that runs to the edges of the pane. The band and
    every row's first and last cell sit on the one gutter; the rules run edge
    to edge. A market line opens underneath to its details. */
 .buyerPageBands {
@@ -9752,19 +9752,6 @@ body[data-wb-rail="collapsed"] .workbench {
   margin: 0;
   padding: 1rem var(--market-gutter);
 }
-/* The account's own orders, ruled to both edges on the same gutter. */
-.buyerPageBands .orderViewsList {
-  margin: 0;
-  width: 100%;
-}
-.buyerPageBands .orderViewsList th:first-child,
-.buyerPageBands .orderViewsList td:first-child {
-  padding-left: var(--market-gutter);
-}
-.buyerPageBands .orderViewsList th:last-child,
-.buyerPageBands .orderViewsList td:last-child {
-  padding-right: var(--market-gutter);
-}
 .marketTable {
   width: 100%;
   table-layout: fixed;
@@ -9800,20 +9787,26 @@ body[data-wb-rail="collapsed"] .workbench {
 .marketTable td:last-child {
   padding-right: var(--market-gutter);
 }
-/* Price, hours and time are as wide as what they hold; region and rig take
-   a share and scenes takes the rest. */
-.marketTable th:nth-child(1) {
+/* Side, price, hours and time are as wide as what they hold; region and rig
+   take a share and scenes takes the rest. */
+.marketTable .marketColSide {
+  width: 4.5rem;
+}
+.marketTable .marketColPrice {
   width: 7rem;
 }
-.marketTable th:nth-child(2) {
+.marketTable .marketColHours {
   width: 5rem;
 }
-.marketTable th:nth-child(4),
-.marketTable th:nth-child(5) {
+.marketTable .marketColShare {
   width: 18%;
 }
-.marketTable th:nth-child(6) {
-  width: 7rem;
+.marketTable .marketColTime {
+  width: 8rem;
+}
+/* After Side, the price no longer starts the row. */
+.marketTable .marketColSide + .marketColPrice {
+  width: 6rem;
 }
 .marketPrice {
   font-weight: 700;
@@ -9870,17 +9863,64 @@ body[data-wb-rail="collapsed"] .workbench {
   opacity: 0.6;
 }
 @media (max-width: 720px) {
-  .marketTable th:nth-child(1) {
+  .marketTable .marketColSide {
+    width: 3rem;
+  }
+  .marketTable .marketColPrice,
+  .marketTable .marketColSide + .marketColPrice {
     width: 4.9rem;
   }
-  .marketTable th:nth-child(2) {
+  .marketTable .marketColHours {
     width: 3.6rem;
   }
-  .marketTable th:nth-child(4),
-  .marketTable th:nth-child(5) {
-    width: 20%;
+  .marketTable .marketColShare {
+    width: 19%;
   }
-  .marketTable th:nth-child(6) {
-    width: 5rem;
+  .marketTable .marketColTime {
+    width: 5.5rem;
   }
+}
+/* Changing an open order: its fields and Save in one row. */
+.orderChange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1.75rem;
+}
+.orderChange label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+.orderChange .formInput {
+  width: 11rem;
+}
+.orderChange p {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* Hours delivered against an order: a short bar, then the figures. */
+.orderDelivered {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+.orderDelivered progress {
+  flex: none;
+  width: 4.5rem;
+  height: 0.4rem;
+  appearance: none;
+  border: 0;
+  background: var(--line-soft);
+}
+.orderDelivered progress::-webkit-progress-bar {
+  background: var(--line-soft);
+}
+.orderDelivered progress::-webkit-progress-value {
+  background: var(--blue);
+}
+.orderDelivered progress::-moz-progress-bar {
+  background: var(--blue);
 }
