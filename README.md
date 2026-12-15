@@ -339,6 +339,23 @@ again for the same row closes the page opened before, so it cannot be paid
 twice from two tabs. With no `STRIPE_SECRET_KEY` the page lists what is owed
 and says payment cannot be taken.
 
+An owner or admin can save a payment method on `/payment` (Add opens
+Stripe's page in setup mode; nothing is charged there). From then on each
+amount Butter writes, through `bill` or `request`, is raised as its own
+Stripe invoice and charged to that method at once, and the answer's `charge`
+says how it went: `none` (no method saved, the row waits for Pay as before),
+`paid`, `processing` (a bank debit, marked paid by the webhook when it
+clears) or `failed`. A row whose charge failed stays under Due with the
+reason, and Pay opens Stripe's page for that invoice. Butter can try again:
+
+    { "charge": 12 }
+
+One row is one invoice: a retry pays the invoice already raised. The webhook
+needs `invoice.paid` and `invoice.payment_failed` as well as the Checkout
+events. Amounts owed from before a method was saved are not charged to it.
+The logic is in `lib/saved-charge.mjs`, tested against a stand-in for Stripe
+in `test/saved-charge.test.mjs`.
+
 ### Settings
 
 `/settings` is where a member changes the name they go by, and where the

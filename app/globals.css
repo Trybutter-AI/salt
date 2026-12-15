@@ -9295,6 +9295,11 @@ body[data-wb-rail="collapsed"] .workbench {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
+/* Two actions in one row, side by side. */
+.buyerRowActions {
+  display: inline-flex;
+  gap: 0.25rem;
+}
 /* The chat: the conversation, then the box held at the bottom. */
 .buyerChat {
   display: flex;

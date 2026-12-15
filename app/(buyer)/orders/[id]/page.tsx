@@ -274,14 +274,18 @@ export default async function OrderPage({
                     </td>
                   ) : (
                     <td className="buyerRowAction">
-                      {canPay && (
-                        <form action={payAction}>
-                          <input type="hidden" name="id" value={p.id} />
-                          <input type="hidden" name="back" value={`/orders/${order.id}`} />
-                          <button type="submit" className="formLinkBtn">
-                            Pay
-                          </button>
-                        </form>
+                      {p.invoiceUrl && !p.chargeError ? (
+                        "Processing"
+                      ) : (
+                        canPay && (
+                          <form action={payAction}>
+                            <input type="hidden" name="id" value={p.id} />
+                            <input type="hidden" name="back" value={`/orders/${order.id}`} />
+                            <button type="submit" className="formLinkBtn">
+                              Pay
+                            </button>
+                          </form>
+                        )
                       )}
                     </td>
                   )}
