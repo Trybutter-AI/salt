@@ -10,8 +10,10 @@ import { acceptOrder, cancelOrder, placeOrder } from "../../lib/orders";
 export type SendOrderResult = { id: number } | { error: string };
 
 /**
- * Places an in the wild order from the chat's cards and says which one it is.
- * Any member can ask. The picks are checked again here, whatever the cards let through.
+ * Places an in the wild order, with its bid, from the chat's cards and says
+ * which one it is. An owner or admin's goes on the market at once; a member's
+ * waits for one of them. The picks are checked again here, whatever the cards
+ * let through.
  */
 export async function sendOrderAction(draft: unknown): Promise<SendOrderResult> {
   const buyer = await verifyBuyerSession();
@@ -21,12 +23,13 @@ export async function sendOrderAction(draft: unknown): Promise<SendOrderResult> 
   const read = readOrderForm(draftFields(cleanDraft(draft)), new Date().toISOString().slice(0, 10));
   if (!read.ok) return { error: Object.values(read.errors)[0] };
 
-  const id = await placeOrder({ buyerId: buyer.buyerId, memberId: buyer.memberId }, read.order);
+  const id = await placeOrder({ buyerId: buyer.buyerId, memberId: buyer.memberId, commits: canManage(buyer.role) }, read.order);
   revalidatePath("/orders", "layout");
+  revalidatePath("/market");
   return { id };
 }
 
-/** Accepts Butter's price on an order. It commits the account, so only an owner or admin can. */
+/** Accepts the price on an order a member placed. It commits the account, so only an owner or admin can. */
 export async function acceptOrderAction(formData: FormData): Promise<void> {
   const buyer = await verifyBuyerSession();
   const id = Number(formData.get("id"));
@@ -34,9 +37,10 @@ export async function acceptOrderAction(formData: FormData): Promise<void> {
   if (buyer.buyerId === null || !canManage(buyer.role) || !Number.isInteger(id)) return;
   await acceptOrder({ buyerId: buyer.buyerId, memberId: buyer.memberId }, id);
   revalidatePath("/orders", "layout");
+  revalidatePath("/market");
 }
 
-/** Calls off an order nobody has accepted a price on. */
+/** Calls off an order nothing has been matched to. */
 export async function cancelOrderAction(formData: FormData): Promise<void> {
   const buyer = await verifyBuyerSession();
   const id = Number(formData.get("id"));
@@ -44,4 +48,5 @@ export async function cancelOrderAction(formData: FormData): Promise<void> {
   if (buyer.buyerId === null || !canManage(buyer.role) || !Number.isInteger(id)) return;
   await cancelOrder(buyer.buyerId, id);
   revalidatePath("/orders", "layout");
+  revalidatePath("/market");
 }

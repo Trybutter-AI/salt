@@ -10,7 +10,6 @@ import {
   ORDER_SCENES,
   ORDER_STEPS,
   bidAsked,
-  bidCents,
   dayName,
   stepTyped,
   listed,
@@ -89,7 +88,7 @@ export default function OrderCards({
     ));
 
   /* One answer out of several: a card that sets the field, and is picked while the field says so. */
-  const choice = (field: "hours" | "dueOn" | "bid", value: string, name: string) => (
+  const choice = (field: "hours" | "dueOn", value: string, name: string) => (
     <label key={name} className="orderCard">
       <input type="radio" name={field} className="wbSrOnly" checked={draft[field] === value} onChange={() => onChange({ ...draft, [field]: value })} />
       <span className="orderCardName">{name}</span>
@@ -105,7 +104,7 @@ export default function OrderCards({
     ["Rights", rightsAsked(draft.licenses)],
     ["Hours", draft.hours],
     ["Needed by", draft.dueOn ? dayName(draft.dueOn) : "No deadline"],
-    ["Your bid", bidAsked(bidCents(draft.bid))],
+    ["Your bid", bidAsked(draft.bid)],
     ["Tasks and notes", draft.notes.trim()],
   ];
 
@@ -146,9 +145,6 @@ export default function OrderCards({
             {deadlines.map((d) => choice("dueOn", d.day, d.name))}
           </div>
         )}
-
-        {/* No prices are offered: a bid is the buyer's own number, typed below, or left to Butter. */}
-        {step.id === "bid" && <div className="orderCards">{choice("bid", "", "Ask Butter for a price")}</div>}
 
         {typed && <p className="orderFlowHint">{typed.hint}</p>}
 

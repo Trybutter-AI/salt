@@ -177,9 +177,8 @@ step at a time (`ORDER_STEPS` in `lib/order-terms.mjs`, drawn by
    order is filed under, the looser of them.
 5. Hours: a few amounts as cards, or another.
 6. Needed by: no deadline, one, three or six months, or another day.
-7. Bid: what the buyer offers per delivered hour, or a card that leaves the
-   price to Butter. No prices are offered. It is kept in
-   `bid_cents_per_hour`; Butter's price is still set by `quote`.
+7. Bid: the most the account pays per delivered hour, typed in US$. No
+   prices are offered. It is the order's price (`rate_cents_per_hour`).
 8. Tasks and notes, which can be left empty.
 
 Cards are only picked, never typed in. While a card is up the chat box
@@ -197,15 +196,25 @@ with the first card already up (`/start?order=new`). With no
 `ANTHROPIC_API_KEY` the cards still come up, from New order or when a search
 finds nothing.
 
-Any member can place one. It belongs to the account, so every member sees it.
+Any member can place one. An owner's or admin's is committed as it is placed
+and goes on the market at once; a member's waits as Quoted for one of them to
+accept the price. It belongs to the account, so every member sees it.
+
+`/market` is the open book: what workspaces ask and what buyers bid, per
+delivered hour, with the hours still open and without names (`lib/market.mjs`).
+Asks are posted in Butter App (`market_asks`). The Butter Market service
+(`butter-market`) pairs an ask with a bid that covers it and sends the
+workspace a SOW invite; when the workspace accepts, the work is linked to the
+order by itself. An order's page shows how many of its hours are matched. An
+order nothing is matched to can still be cancelled.
 
 An order moves through six stages, drawn across the top of its page:
 
 | Stage | What happened |
 |---|---|
 | Requested | The buyer sent it. |
-| Quoted | Butter put a price per delivered hour on it. |
-| Confirmed | An owner or admin accepted the price. |
+| Quoted | It has a price (its bid, or one Butter put on it) that no owner or admin has accepted. |
+| Confirmed | An owner or admin committed to the price. It is a bid on the market. |
 | Collecting | Butter linked the work orders in Butter App that collect for it. |
 | Delivering | The first batch landed. |
 | Complete | Butter closed it. |

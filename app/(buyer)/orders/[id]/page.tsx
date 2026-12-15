@@ -12,14 +12,13 @@ import {
   ORDER_RIGS,
   ORDER_SCENES,
   ORDER_STAGES,
-  bidAsked,
   rightsAsked,
   costCents,
   hoursOf,
   listed,
   orderStage,
 } from "../../../../lib/order-terms.mjs";
-import { getOrder, orderDeliveries, orderProgress } from "../../../../lib/orders";
+import { getOrder, orderDeliveries, orderMatched, orderProgress } from "../../../../lib/orders";
 import { PAYMENT_OPEN, canTakePayment, listPayments, money, settleReturn } from "../../../../lib/payments";
 import { day } from "../../../../lib/format";
 
@@ -27,7 +26,7 @@ export const metadata: Metadata = { title: "In the wild order", robots: { index:
 export const dynamic = "force-dynamic";
 
 /**
- * One work order: what was asked for, Butter's price and the button that
+ * One work order: what was asked for, its bid and the button that
  * accepts it, then collection and delivery as they happen, and what has
  * been billed. The figures are read again while the page is open.
  */
@@ -49,13 +48,16 @@ export default async function OrderPage({
   const order = await getOrder(buyer.buyerId, id);
   if (!order) notFound();
 
-  const [progressById, days, destination, payments] = await Promise.all([
+  const [progressById, matchedById, days, destination, payments] = await Promise.all([
     orderProgress([id]),
+    orderMatched([id]),
     orderDeliveries(id),
     getDelivery(buyer.buyerId),
     PAYMENT_OPEN ? listPayments(buyer.buyerId).then((all) => all.filter((p) => p.orderId === id)) : [],
   ]);
   const progress = progressById.get(id)!;
+  /* Hours the market has paired with a workspace so far. */
+  const matched = matchedById.get(id) ?? 0;
   const stage = orderStage(order.status, progress);
   const reached = ORDER_STAGES.findIndex((s) => s.id === stage);
   const manages = canManage(buyer.role);
@@ -71,7 +73,6 @@ export default async function OrderPage({
     ["Where", where || "Anywhere"],
     ["Hardware rig", [listed(ORDER_RIGS, order.rigs), order.rigNote].filter(Boolean).join(". ")],
     ["Hours", order.hours.toLocaleString("en-US")],
-    ["Your bid", order.bidCents === null ? "" : bidAsked(order.bidCents)],
     ["Needed by", day(order.dueOn) ?? "No deadline"],
     ["Rights", rightsAsked(order.licenses)],
     ["Tasks and notes", order.notes],
@@ -133,6 +134,14 @@ export default async function OrderPage({
                   </td>
                 </tr>
               )}
+              {order.status === "accepted" && (
+                <tr>
+                  <th scope="row">Matched</th>
+                  <td>
+                    {matched.toLocaleString("en-US")} of {order.hours.toLocaleString("en-US")} hours
+                  </td>
+                </tr>
+              )}
               {order.acceptedAt && (
                 <tr>
                   <th scope="row">Accepted</th>
@@ -167,7 +176,7 @@ export default async function OrderPage({
         ) : (
           <p className="wbEmpty">An owner or admin accepts the price.</p>
         ))}
-      {order.status === "requested" && manages && (
+      {((order.status === "requested") || (order.status === "accepted" && !progress.linked && matched === 0)) && manages && (
         <form action={cancelOrderAction} className="buyerPanelAction orderCancel">
           <input type="hidden" name="id" value={order.id} />
           <button type="submit" className="formLinkBtn">

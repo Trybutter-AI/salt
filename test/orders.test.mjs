@@ -15,6 +15,7 @@ import { promisify } from "node:util";
 import { after, test } from "node:test";
 import postgres from "postgres";
 import { readDeliveries, readProgress } from "../lib/order-progress.mjs";
+import { matchedHours, readBook } from "../lib/market.mjs";
 import {
   ORDER_STEPS,
   cleanDraft,
@@ -47,7 +48,7 @@ const form = (fields) => {
   for (const [name, value] of Object.entries(fields)) for (const v of [value].flat()) data.append(name, v);
   return data;
 };
-const asked = { scenes: ["food", "retail"], regions: "africa", rigs: "stereo", hours: "120", licenses: "exclusive" };
+const asked = { scenes: ["food", "retail"], regions: "africa", rigs: "stereo", hours: "120", bid: "12", licenses: "exclusive" };
 
 test("reads an order as it was picked, and names it", () => {
   const read = readOrderForm(form({ ...asked, dueOn: "2027-03-01", notes: "  Knife work  " }), "2026-12-14");
@@ -57,16 +58,23 @@ test("reads an order as it was picked, and names it", () => {
   assert.equal(read.order.dueOn, "2027-03-01");
   assert.equal(read.order.notes, "Knife work");
   assert.equal(read.order.title, "Food, Retail, 120 hours");
+  assert.equal(read.order.bidCents, 1200);
+});
+
+test("an order needs a bid", () => {
+  const { bid, ...unpriced } = asked;
+  assert.deepEqual(readOrderForm(form(unpriced), "2026-12-14").errors, { bid: "Enter your bid per hour." });
+  assert.equal(readOrderForm(form({ ...asked, bid: "0" }), "2026-12-14").ok, false);
 });
 
 test("refuses an order that says too little, field by field", () => {
   const read = readOrderForm(form({ scenes: "not-a-scene", rigs: "own", hours: "0", licenses: "assignment", dueOn: "2026-12-14" }), "2026-12-14");
   assert.equal(read.ok, false);
-  assert.deepEqual(Object.keys(read.errors).sort(), ["dueOn", "hours", "licenses", "rigNote", "scenes"]);
+  assert.deepEqual(Object.keys(read.errors).sort(), ["bid", "dueOn", "hours", "licenses", "rigNote", "scenes"]);
 });
 
 test("takes a scene the list does not have, and a rig of the buyer's own once described", () => {
-  const read = readOrderForm(form({ otherScene: "Bakeries", rigs: "own", rigNote: "Two wrist cameras, shipped", hours: "12.25", licenses: "full" }), "2026-12-14");
+  const read = readOrderForm(form({ otherScene: "Bakeries", rigs: "own", rigNote: "Two wrist cameras, shipped", hours: "12.25", bid: "9.5", licenses: "full" }), "2026-12-14");
   assert.equal(read.ok, true);
   assert.equal(read.order.hours, 12.3);
   assert.equal(read.order.title, "Bakeries, 12.3 hours");
@@ -119,10 +127,10 @@ test("the cards take an order one step at a time, each holding back only its own
   assert.equal(stepAnswer("due", draft), "By 14 Mar 2027");
   assert.equal(stepAnswer("notes", draft), "None");
 
-  /* A bid is the buyer's own price, or left to Butter. */
-  assert.equal(stepAnswer("bid", draft), "Butter quotes");
+  /* Every order carries a bid, and it is the buyer's own number. */
+  assert.equal(stepError("bid", draft, today), "Enter your bid per hour.");
   draft.bid = "cheap";
-  assert.equal(stepError("bid", draft, today), "Enter a price per hour, in US dollars.");
+  assert.equal(stepError("bid", draft, today), "Enter your bid per hour.");
   draft.bid = "$12.5";
   assert.equal(stepError("bid", draft, today), "");
   assert.equal(stepAnswer("bid", draft), "US$12.50 per hour");
@@ -236,4 +244,62 @@ test("counts what was recorded, staged and delivered under the work linked to an
 
   assert.deepEqual(await readDeliveries(sql, mine), [{ day: "2026-12-10", recordings: 2, seconds: 10800 }]);
   assert.deepEqual(await readDeliveries(sql, unlinked), []);
+});
+
+test("the book lists committed bids and open asks without names, less the hours matched", async () => {
+  await sql`TRUNCATE market_matches, market_asks, sow_invites RESTART IDENTITY`;
+  const [{ id: buyer }] = await sql`
+    INSERT INTO buyers (username, password_hash, name) VALUES ('book-a', 'x', 'Book A') RETURNING id
+  `;
+  const [{ id: rival }] = await sql`
+    INSERT INTO buyers (username, password_hash, name) VALUES ('book-b', 'x', 'Book B') RETURNING id
+  `;
+  const bid = async (who, cents, status) =>
+    Number(
+      (
+        await sql`
+          INSERT INTO buyer_orders (buyer_id, title, scenes, other_scene, regions, rigs, hours, license, status, rate_cents_per_hour)
+          VALUES (${who}, 'Bid', ${["food"]}, 'Bakeries', ${["africa"]}, ${["head"]}, 120, 'assignment', ${status}, ${cents})
+          RETURNING id
+        `
+      )[0].id
+    );
+  const mine = await bid(buyer, 900, "accepted");
+  const theirs = await bid(rival, 1200, "accepted");
+  const waiting = await bid(buyer, 2000, "quoted");
+  const [{ id: ask }] = await sql`
+    INSERT INTO market_asks (org_id, scenes, region, rigs, hours, ask_cents_per_hour)
+    VALUES (41, ${["food", "retail"]}, 'africa', ${["head"]}, 80, 500) RETURNING id
+  `;
+  await sql`
+    INSERT INTO market_asks (org_id, scenes, region, rigs, hours, ask_cents_per_hour, status)
+    VALUES (41, ${["food"]}, 'africa', ${["head"]}, 80, 300, 'closed')
+  `;
+
+  let book = await readBook(sql, Number(buyer));
+  const ours = book.bids.filter((b) => [mine, theirs, waiting].includes(b.id));
+  assert.deepEqual(ours.map((b) => [b.id, b.centsPerHour, b.hours, b.mine]), [
+    [theirs, 1200, 120, false],
+    [mine, 900, 120, true],
+  ]);
+  assert.deepEqual(book.asks, [
+    { id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80, centsPerHour: 500, mine: false },
+  ]);
+
+  /* The service matched 50 hours of the ask to our bid; the invite is unanswered. */
+  const [{ id: invite }] = await sql`INSERT INTO sow_invites (org_id, buyer_order_id) VALUES (41, ${mine}) RETURNING id`;
+  await sql`
+    INSERT INTO market_matches (order_id, ask_id, invite_id, hours, bid_cents_per_hour, ask_cents_per_hour)
+    VALUES (${mine}, ${ask}, ${invite}, 50, 900, 500)
+  `;
+  book = await readBook(sql, Number(buyer));
+  assert.equal(book.bids.find((b) => b.id === mine).hours, 70);
+  assert.equal(book.asks[0].hours, 30);
+  assert.deepEqual([...(await matchedHours(sql, [mine, theirs]))], [[mine, 50]]);
+
+  /* Declined, the hours are back on the book. */
+  await sql`UPDATE sow_invites SET status = 'declined' WHERE id = ${invite}`;
+  book = await readBook(sql, Number(buyer));
+  assert.equal(book.bids.find((b) => b.id === mine).hours, 120);
+  assert.equal((await matchedHours(sql, [mine])).size, 0);
 });

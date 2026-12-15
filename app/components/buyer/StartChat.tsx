@@ -177,7 +177,7 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     }
     /* The order has its own page from here; the chat keeps a line saying where it went. */
     setOrder(null);
-    setTurns((before) => [...before, { role: "assistant", text: "Sent. It is under In the wild orders, where Butter answers with a price per delivered hour." }]);
+    setTurns((before) => [...before, { role: "assistant", text: "Sent. It is under In the wild orders, with your bid." }]);
     router.push(`/orders/${result.id}`);
   };
 

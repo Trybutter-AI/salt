@@ -228,3 +228,31 @@ CREATE TABLE IF NOT EXISTS buyer_delivery_episodes (
   duration_seconds INTEGER,
   PRIMARY KEY (delivery_id, episode_id)
 );
+
+-- The market, in the seller app: a workspace's ask, the SOW invite a match
+-- sends it, and the match itself (written by the Butter Market service).
+CREATE TABLE IF NOT EXISTS sow_invites (
+  id BIGSERIAL PRIMARY KEY,
+  org_id BIGINT NOT NULL,
+  buyer_order_id BIGINT,
+  status TEXT NOT NULL DEFAULT 'pending'
+);
+CREATE TABLE IF NOT EXISTS market_asks (
+  id BIGSERIAL PRIMARY KEY,
+  org_id BIGINT NOT NULL,
+  scenes TEXT[] NOT NULL,
+  region TEXT NOT NULL,
+  rigs TEXT[] NOT NULL,
+  hours NUMERIC(10, 1) NOT NULL,
+  ask_cents_per_hour INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open'
+);
+CREATE TABLE IF NOT EXISTS market_matches (
+  id BIGSERIAL PRIMARY KEY,
+  order_id BIGINT NOT NULL,
+  ask_id BIGINT NOT NULL,
+  invite_id BIGINT NOT NULL UNIQUE,
+  hours NUMERIC(10, 1) NOT NULL,
+  bid_cents_per_hour INTEGER NOT NULL,
+  ask_cents_per_hour INTEGER NOT NULL
+);
