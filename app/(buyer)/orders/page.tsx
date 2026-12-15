@@ -3,8 +3,8 @@ import LiveRefresh from "../../components/buyer/LiveRefresh";
 import { OwnOrders } from "../../components/buyer/MarketBook";
 import OrderViews, { viewOf } from "../../components/buyer/OrderViews";
 import { requireBuyer } from "../../../lib/buyer-portal";
-import { hoursOf, orderStatusName, timeframeOf } from "../../../lib/order-terms.mjs";
-import { listOrders, orderMatched, orderProgress } from "../../../lib/orders";
+import { hoursOf, netOfFee, orderStatusName, timeframeOf } from "../../../lib/order-terms.mjs";
+import { listOrders, marketFee, orderMatched, orderProgress } from "../../../lib/orders";
 
 export const metadata: Metadata = { title: "Orders", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const today = new Date().toISOString().slice(0, 10);
   const orders = buyer.buyerId === null ? [] : (await listOrders(buyer.buyerId)).filter((o) => o.kind === view && o.status !== "cancelled");
   const ids = orders.map((o) => o.id);
-  const [matched, progress] = await Promise.all([orderMatched(ids), orderProgress(ids)]);
+  const [matched, progress, fee] = await Promise.all([orderMatched(ids), orderProgress(ids), marketFee()]);
 
   return (
     <main className="buyerPage buyerPageBands">
@@ -45,7 +45,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               regions: o.regions,
               rigs: o.rigs,
               hours: o.hours,
-              centsPerHour: o.centsPerHour ?? 0,
+              /* The bid, as the market shows it: the order's price less Butter's fee. */
+              centsPerHour: o.centsPerHour === null ? 0 : netOfFee(o.centsPerHour, fee),
+              payCentsPerHour: o.centsPerHour ?? 0,
               mine: true,
               recorded: false,
               timeframe: timeframeOf(o.dueOn, today),

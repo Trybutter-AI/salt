@@ -15,11 +15,13 @@ import {
   kindName,
   rightsAsked,
   costCents,
+  feeName,
+  netOfFee,
   hoursOf,
   listed,
   orderStage,
 } from "../../../../lib/order-terms.mjs";
-import { getOrder, orderDeliveries, orderMatched, orderMatchedPrice, orderProgress } from "../../../../lib/orders";
+import { getOrder, marketFee, orderDeliveries, orderMatched, orderMatchedPrice, orderProgress } from "../../../../lib/orders";
 import { PAYMENT_OPEN, canTakePayment, listPayments, money, settleReturn } from "../../../../lib/payments";
 import { day } from "../../../../lib/format";
 
@@ -49,7 +51,7 @@ export default async function OrderPage({
   const order = await getOrder(buyer.buyerId, id);
   if (!order) notFound();
 
-  const [progressById, matchedById, matchedPriceById, days, accountDestination, ownDestination, payments] = await Promise.all([
+  const [progressById, matchedById, matchedPriceById, days, accountDestination, ownDestination, payments, fee] = await Promise.all([
     orderProgress([id]),
     orderMatched([id]),
     orderMatchedPrice([id]),
@@ -57,7 +59,10 @@ export default async function OrderPage({
     getDelivery(buyer.buyerId),
     getOrderDelivery(id),
     PAYMENT_OPEN ? listPayments(buyer.buyerId).then((all) => all.filter((p) => p.orderId === id)) : [],
+    marketFee(),
   ]);
+  /* The order keeps the most its account pays per hour. The bid is that less Butter's fee. */
+  const bidCents = order.centsPerHour === null ? null : netOfFee(order.centsPerHour, fee);
   /* Where this order is delivered: its own destination, or else the account's. */
   const destination = ownDestination ?? accountDestination;
   const progress = progressById.get(id)!;
@@ -124,13 +129,21 @@ export default async function OrderPage({
       )}
 
       {/* The price, and the one decision the buyer makes. */}
-      {order.centsPerHour !== null && (
+      {order.centsPerHour !== null && bidCents !== null && (
         <>
           <h2 className="buyerH2">Price</h2>
           <table className="wbTable buyerList buyerFacts">
             <tbody>
               <tr>
                 <th scope="row">Bid per delivered hour</th>
+                <td>{money(bidCents, order.currency)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Butter fee ({feeName(fee)})</th>
+                <td>{money(order.centsPerHour - bidCents, order.currency)}</td>
+              </tr>
+              <tr>
+                <th scope="row">You pay per delivered hour</th>
                 <td>{money(order.centsPerHour, order.currency)}</td>
               </tr>
               <tr>
@@ -158,7 +171,7 @@ export default async function OrderPage({
                   <th scope="row">Matched</th>
                   <td>
                     {matched.toLocaleString("en-US")} of {order.hours.toLocaleString("en-US")} hours
-                    {matchedCents !== undefined && ` at ${money(matchedCents, order.currency)}`}
+                    {matchedCents !== undefined && ` at ${money(matchedCents, order.currency)} with fee`}
                   </td>
                 </tr>
               )}

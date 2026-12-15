@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 import { after, test } from "node:test";
 import postgres from "postgres";
 import { readDeliveries, readProgress } from "../lib/order-progress.mjs";
-import { deliveredPrice, matchedHours, matchedPrice, partyCode, readBook, readFee, withFee } from "../lib/market.mjs";
+import { deliveredPrice, matchedHours, matchedPrice, netOfFee, partyCode, readBook, readFee, withFee } from "../lib/market.mjs";
 import {
   ORDER_STEPS,
   cleanDraft,
@@ -31,6 +31,8 @@ import {
   readOrderForm,
   rightsAsked,
   stepAnswer,
+  bidLines,
+  feeName,
   stepError,
   stepTyped,
   stepsFor,
@@ -138,6 +140,8 @@ test("the cards take an order one step at a time, each holding back only its own
   draft.bid = "$12.5";
   assert.equal(stepError("bid", draft, today), "");
   assert.equal(stepAnswer("bid", draft), "US$12.50 per hour");
+  /* With the fee to hand, the chat says what the bid comes to. */
+  assert.equal(stepAnswer("bid", draft, { bps: 2000, minCents: 0 }), "US$12.50 per hour, US$15 with Butter's 20% fee");
   assert.equal(stepError("review", draft, today), "");
 
   const read = readOrderForm(draftFields(draft), today);
@@ -298,21 +302,22 @@ test("the book lists committed bids and open asks without names, less the hours 
     VALUES (41, ${["food"]}, 'africa', ${["head"]}, 80, 300, 'closed')
   `;
 
-  /* A buyer sees each ask with Butter's 20% on top. */
+  /* Every price in the book is before Butter's 20%; what a buyer pays at it rides along. */
   const fee = await readFee(sql);
   assert.deepEqual(fee, { bps: 2000, minCents: 0 });
   assert.deepEqual([300, 500, 1000].map((ask) => withFee(ask, fee)), [360, 600, 1200]);
 
   let book = await readBook(sql, Number(buyer));
   const ours = book.bids.filter((b) => [mine, theirs, waiting].includes(b.id));
-  assert.deepEqual(ours.map((b) => [b.id, b.centsPerHour, b.hours, b.mine]), [
-    [theirs, 1200, 120, false],
-    [mine, 900, 120, true],
+  /* An order keeps the most its account pays, fee included: 1200 is a bid of 1000, 900 one of 750. */
+  assert.deepEqual(ours.map((b) => [b.id, b.centsPerHour, b.payCentsPerHour, b.hours, b.mine]), [
+    [theirs, 1000, 1200, 120, false],
+    [mine, 750, 900, 120, true],
   ]);
   assert.deepEqual(book.asks, [
     {
       id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80,
-      centsPerHour: 600, mine: false, recorded: false, timeframe: "< 1 wk", party: partyCode("seller", 41), expiresOn: null,
+      centsPerHour: 500, payCentsPerHour: 600, mine: false, recorded: false, timeframe: "< 1 wk", party: partyCode("seller", 41), expiresOn: null,
     },
   ]);
   /* Who posted a line is a code and no more; a bid's time frame is what its deadline allows. */
@@ -383,4 +388,21 @@ test("says where an order stands on the Orders list", () => {
   /* A member's order nobody has accepted is not on the market yet. */
   assert.equal(at({ status: "quoted" }), "Waiting");
   assert.equal(at({ status: "complete" }), "Complete");
+});
+
+test("a bid is before the fee: the fee goes on top, and comes off again to the same bid", () => {
+  const fee = { bps: 2000, minCents: 0 };
+  assert.equal(feeName(fee), "20%");
+  assert.equal(feeName({ bps: 1250, minCents: 0 }), "12.5%");
+  assert.deepEqual(bidLines("3", fee), [
+    ["Your bid", "US$3 per hour"],
+    ["Butter fee (20%)", "US$0.60 per hour"],
+    ["You pay", "US$3.60 per hour"],
+  ]);
+  assert.deepEqual(bidLines("cheap", fee), []);
+  /* What the order keeps is the bid with the fee; the market shows the bid. */
+  assert.equal(netOfFee(300, fee), 250);
+  for (const f of [fee, { bps: 1250, minCents: 0 }, { bps: 2000, minCents: 25 }]) {
+    for (let bid = 1; bid <= 2500; bid += 1) assert.equal(netOfFee(withFee(bid, f), f), bid);
+  }
 });

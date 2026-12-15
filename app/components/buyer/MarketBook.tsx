@@ -13,7 +13,10 @@ export type MarketLine = {
   regions: string[];
   rigs: string[];
   hours: number;
+  /** The bid or the ask, before Butter's fee. */
   centsPerHour: number;
+  /** What a buyer pays at that price: it and Butter's fee. */
+  payCentsPerHour: number;
   mine: boolean;
   recorded: boolean;
   timeframe: string;
@@ -186,9 +189,13 @@ const details = (line: MarketLine) =>
     </Link>
   );
 
+/** What a line costs a buyer once Butter's fee is on top. Nothing for a line with no price. */
+const withFeeFact = (line: MarketLine): Fact[] => (line.payCentsPerHour > 0 ? [["With Butter fee", usd(line.payCentsPerHour)]] : []);
+
 const bidFacts = (line: WildLine): Fact[] => {
   const facts: Fact[] = [
     ["Posted by", line.mine ? "Your account" : line.party],
+    ...withFeeFact(line),
     ["Rights", rightsAsked(line.licenses)],
     ["Needed by", line.dueOn ? dayName(line.dueOn) : "No deadline"],
     ["Hours", line.hours === line.ordered ? count(line.ordered) : `${count(line.hours)} open of ${count(line.ordered)}`],
@@ -235,6 +242,7 @@ export default function MarketBook({
         lines={lines}
         facts={(line) => [
           ["Posted by", line.mine ? "Your account" : line.party],
+          ...withFeeFact(line),
           ["Footage", "Recorded"],
           ["Rights", "Non-exclusive"],
           ["Hours", count(line.hours)],
