@@ -16,7 +16,22 @@ import { after, test } from "node:test";
 import postgres from "postgres";
 import { readDeliveries, readProgress } from "../lib/order-progress.mjs";
 import { matchedHours, readBook } from "../lib/market.mjs";
-import { costCents, hoursOf, orderStage, readOrderForm, unbilledHours } from "../lib/order-terms.mjs";
+import {
+  ORDER_STEPS,
+  cleanDraft,
+  costCents,
+  draftFields,
+  emptyDraft,
+  monthsFrom,
+  hoursOf,
+  orderStage,
+  readOrderForm,
+  rightsAsked,
+  stepAnswer,
+  stepError,
+  stepTyped,
+  unbilledHours,
+} from "../lib/order-terms.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const url = process.env.DATABASE_URL;
@@ -33,7 +48,7 @@ const form = (fields) => {
   for (const [name, value] of Object.entries(fields)) for (const v of [value].flat()) data.append(name, v);
   return data;
 };
-const asked = { scenes: ["food", "retail"], regions: "africa", rigs: "head", hours: "120", bid: "12", license: "exclusive" };
+const asked = { scenes: ["food", "retail"], regions: "africa", rigs: "stereo", hours: "120", bid: "12", licenses: "exclusive" };
 
 test("reads an order as it was picked, and names it", () => {
   const read = readOrderForm(form({ ...asked, dueOn: "2027-03-01", notes: "  Knife work  " }), "2026-12-14");
@@ -53,16 +68,97 @@ test("an order needs a bid", () => {
 });
 
 test("refuses an order that says too little, field by field", () => {
-  const read = readOrderForm(form({ scenes: "not-a-scene", rigs: "own", hours: "0", license: "listing", dueOn: "2026-12-14" }), "2026-12-14");
+  const read = readOrderForm(form({ scenes: "not-a-scene", rigs: "own", hours: "0", licenses: "assignment", dueOn: "2026-12-14" }), "2026-12-14");
   assert.equal(read.ok, false);
-  assert.deepEqual(Object.keys(read.errors).sort(), ["bid", "dueOn", "hours", "license", "rigNote", "scenes"]);
+  assert.deepEqual(Object.keys(read.errors).sort(), ["bid", "dueOn", "hours", "licenses", "rigNote", "scenes"]);
 });
 
 test("takes a scene the list does not have, and a rig of the buyer's own once described", () => {
-  const read = readOrderForm(form({ otherScene: "Bakeries", rigs: "own", rigNote: "Two wrist cameras, shipped", hours: "12.25", bid: "9.5", license: "full" }), "2026-12-14");
+  const read = readOrderForm(form({ otherScene: "Bakeries", rigs: "own", rigNote: "Two wrist cameras, shipped", hours: "12.25", bid: "9.5", licenses: "full" }), "2026-12-14");
   assert.equal(read.ok, true);
   assert.equal(read.order.hours, 12.3);
   assert.equal(read.order.title, "Bakeries, 12.3 hours");
+});
+
+test("rights can be exclusive only, or non-exclusive as well, and the order is filed under the looser", () => {
+  const only = readOrderForm(form(asked), "2026-12-14");
+  assert.deepEqual([only.order.licenses, only.order.license], [["exclusive"], "exclusive"]);
+  assert.equal(rightsAsked(only.order.licenses), "Exclusive only");
+
+  const either = readOrderForm(form({ ...asked, licenses: ["full", "exclusive"] }), "2026-12-14");
+  assert.deepEqual([either.order.licenses, either.order.license], [["full", "exclusive"], "full"]);
+  assert.equal(rightsAsked(either.order.licenses), "Exclusive or non-exclusive");
+});
+
+test("the cards take an order one step at a time, each holding back only its own answer", () => {
+  const today = "2026-12-14";
+  const draft = emptyDraft();
+  assert.deepEqual(ORDER_STEPS.map((s) => s.id), ["scenes", "regions", "rigs", "licenses", "hours", "due", "bid", "notes", "review"]);
+
+  assert.equal(stepError("scenes", draft, today), "Pick a scene, or name one.");
+  draft.otherScene = "Bakeries";
+  assert.equal(stepError("scenes", draft, today), "");
+  assert.equal(stepAnswer("scenes", draft), "Bakeries");
+
+  /* Nowhere picked is anywhere. */
+  assert.equal(stepError("regions", draft, today), "");
+  assert.equal(stepAnswer("regions", draft), "Anywhere");
+
+  draft.rigs = ["own"];
+  assert.equal(stepError("rigs", draft, today), "Say what the rig is.");
+  draft.rigs = ["umi", "stereo_slam"];
+  assert.equal(stepError("rigs", draft, today), "");
+  assert.equal(stepAnswer("rigs", draft), "UMI, Stereo with SLAM");
+
+  assert.equal(stepError("licenses", draft, today), "Pick the rights.");
+  draft.licenses = ["exclusive"];
+  assert.equal(stepError("hours", draft, today), "Enter how many hours.");
+  draft.hours = "40";
+  assert.equal(stepAnswer("hours", draft), "40 hours");
+
+  /* No deadline and no notes are answers too. */
+  assert.equal(stepAnswer("due", draft), "No deadline");
+  draft.dueOn = today;
+  assert.equal(stepError("due", draft, today), "Pick a later day.");
+  draft.dueOn = monthsFrom(today, 3);
+  assert.equal(draft.dueOn, "2027-03-14");
+  assert.equal(monthsFrom("2026-11-30", 3), "2027-02-28");
+  assert.equal(stepError("due", draft, today), "");
+  assert.equal(stepAnswer("due", draft), "By 14 Mar 2027");
+  assert.equal(stepAnswer("notes", draft), "None");
+
+  /* Every order carries a bid, and it is the buyer's own number. */
+  assert.equal(stepError("bid", draft, today), "Enter your bid per hour.");
+  draft.bid = "cheap";
+  assert.equal(stepError("bid", draft, today), "Enter your bid per hour.");
+  draft.bid = "$12.5";
+  assert.equal(stepError("bid", draft, today), "");
+  assert.equal(stepAnswer("bid", draft), "US$12.50 per hour");
+  assert.equal(stepError("review", draft, today), "");
+
+  const read = readOrderForm(draftFields(draft), today);
+  assert.equal(read.ok, true);
+  assert.equal(read.order.title, "Bakeries, 40 hours");
+  assert.equal(read.order.countries, "");
+  assert.equal(read.order.bidCents, 1250);
+});
+
+test("the chat box takes what the cards lack, and is shut on a card with nothing to type", () => {
+  const draft = emptyDraft();
+  assert.equal(stepTyped("scenes", draft).field, "otherScene");
+  assert.equal(stepTyped("regions", draft), null);
+  assert.equal(stepTyped("rigs", draft), null);
+  assert.equal(stepTyped("rigs", { ...draft, rigs: ["own"] }).field, "rigNote");
+  assert.equal(stepTyped("licenses", draft), null);
+  assert.deepEqual([stepTyped("hours", draft).kind, stepTyped("due", draft).kind, stepTyped("notes", draft).field], ["decimal", "date", "notes"]);
+  assert.equal(stepTyped("bid", draft).field, "bid");
+  assert.equal(stepTyped("review", draft), null);
+});
+
+test("a draft from the browser or the agent keeps only choices that exist", () => {
+  const draft = cleanDraft({ scenes: ["food", "casino"], rigs: "umi", licenses: ["assignment", "full"], otherScene: 7, hours: "12" });
+  assert.deepEqual(draft, { ...emptyDraft(), scenes: ["food"], licenses: ["full"], hours: "12" });
+  assert.deepEqual(cleanDraft(null), emptyDraft());
 });
 
 test("an accepted order is confirmed, then collecting, then delivering", () => {

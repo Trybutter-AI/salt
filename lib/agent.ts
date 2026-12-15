@@ -1,5 +1,13 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import {
+  ORDER_REGIONS,
+  ORDER_RIGHTS,
+  ORDER_RIGS,
+  ORDER_SCENES,
+  cleanDraft,
+  type OrderDraft,
+} from "./order-terms.mjs";
 import { searchIndex, type SearchResult } from "./search";
 
 /**
@@ -8,10 +16,18 @@ import { searchIndex, type SearchResult } from "./search";
  *
  * The loop runs here, in the request, on the Messages API. Its tools read
  * this app's own database under the buyer's session, so there is nothing for
- * a hosted sandbox to do. Claude has two tools: `search_data`, which
+ * a hosted sandbox to do. Claude has two tools for that: `search_data`, which
  * retrieves from the data index (`searchIndex`), and `show_datasets`, which names the results to draw under
  * its reply. It can only show a dataset a search in this turn returned, so
  * it cannot invent one.
+ *
+ * An account with a company gets one more, for in the wild orders (footage
+ * recorded for the buyer). `start_wild_order` brings up the order's cards in
+ * the chat, one at a time: scenes, where, the rig, the rights, the hours.
+ * The cards and their order are fixed (`ORDER_STEPS`); Claude only decides
+ * when they come up and what is already ticked. While they are up the chat
+ * box belongs to the cards, so no turn reaches Claude mid-order. Nothing is placed here: the buyer sends the order from the
+ * last card.
  *
  * With no `ANTHROPIC_API_KEY` the chat still answers: it searches for the
  * buyer's words and shows what matched, without the guidance.
@@ -29,7 +45,8 @@ export type BuyerState = {
   paymentsDue: number | null;
 };
 
-export type AgentReply = { text: string; datasets: SearchResult[] };
+/** `order` asks the chat to bring up an order card, with these picks ticked. */
+export type AgentReply = { text: string; datasets: SearchResult[]; order?: { draft: OrderDraft; step: string } };
 
 const MODEL = "claude-opus-5-5";
 const MAX_STEPS = 6;
@@ -53,7 +70,8 @@ How it works here, in order:
 Rules:
 - State only what a search returned. Do not invent datasets, hours, prices, dates or terms. Butter quotes prices after a request; you never do.
 - Never say or guess who supplies a dataset.
-- If nothing in the index fits, or they want footage recorded for them, say so plainly and send them to Work orders, where New order asks for the scenes, where, the rig and the hours. Butter answers there with a price per delivered hour; once they accept, the same page shows collection and delivery as they happen. An account with no company yet uses the Request data form at /data-request.
+- In the wild orders are footage Butter has recorded for the buyer, by working people in real workplaces. If nothing in the index fits, or they want footage recorded for them, say so in a sentence and call start_wild_order. It brings up the order as cards in this chat, one step at a time: scenes, where, the hardware rig, the rights, then the hours. Tick only what they have already told you; leave the rest empty. The cards ask every question, so do not ask those questions yourself or list the choices in text. While the cards are up the buyer answers them and cannot write to you; Back on a card changes an answer. The order carries their bid, the most they pay per delivered hour, which they type themselves; never suggest a price. The buyer sends the order from the last card. An owner's or admin's order goes on the market at once; a member's waits for one of them to accept it. Its page under In the wild orders then shows matching, collection and delivery as they happen, and Market shows the open bids and asks.
+- An account with no company yet has no order tools: send it to the Request data form at /data-request.
 - Ask at most one short question when what they need is unclear; otherwise search first.
 - Use the account state below to say what their next step is, when it helps.
 - Write plain text with no markdown. Keep replies to a few short sentences.`;
@@ -79,6 +97,28 @@ const TOOLS: Anthropic.Tool[] = [
       type: "object",
       properties: { refs: { type: "array", items: { type: "string" }, description: "Dataset refs, such as KIT-01" } },
       required: ["refs"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+];
+
+const ids = (options: { id: string }[]) => options.map((o) => o.id);
+const ORDER_TOOLS: Anthropic.Tool[] = [
+  {
+    name: "start_wild_order",
+    description:
+      "Bring up the in the wild order flow in the chat: the buyer picks scenes, where, the hardware rig, the rights and the hours on cards, one step at a time, then sends the order to Butter. Pass what the buyer has already said so those cards come up ticked; pass empty lists and an empty string for anything they have not said. Replaces an order already open in the chat.",
+    input_schema: {
+      type: "object",
+      properties: {
+        scenes: { type: "array", items: { type: "string", enum: ids(ORDER_SCENES) }, description: "Kinds of workplace." },
+        other_scene: { type: "string", description: "A kind of workplace the list does not have, in a few words. Empty if none." },
+        regions: { type: "array", items: { type: "string", enum: ids(ORDER_REGIONS) } },
+        rigs: { type: "array", items: { type: "string", enum: ids(ORDER_RIGS) }, description: "own is the buyer's own rig." },
+        licenses: { type: "array", items: { type: "string", enum: ids(ORDER_RIGHTS) }, description: "full is non-exclusive." },
+      },
+      required: ["scenes", "other_scene", "regions", "rigs", "licenses"],
       additionalProperties: false,
     },
     strict: true,
@@ -119,12 +159,12 @@ const forModel = (d: SearchResult) => ({
   retrieved: d.passages,
 });
 
-/** No model: search for the buyer's own words and show what matched. */
-async function plainAnswer(history: ChatTurn[]): Promise<AgentReply> {
+/** No model: search for the buyer's own words and show what matched, or bring up an order when nothing does. */
+async function plainAnswer(history: ChatTurn[], state: BuyerState): Promise<AgentReply> {
   const datasets = (await searchIndex(history[history.length - 1].text)).slice(0, MAX_SHOWN);
-  return datasets.length > 0
-    ? { text: "Here is what matches. Save the ones you want, then send them from the Sample room.", datasets }
-    : { text: "Nothing in the index matches that. Butter also records data on request: use Request data at the top of the page.", datasets };
+  if (datasets.length > 0) return { text: "Here is what matches. Save the ones you want, then send them from the Sample room.", datasets };
+  if (!state.hasCompany) return { text: "Nothing in the index matches that. Butter also records data on request: use Request data at the top of the page.", datasets };
+  return { text: "Nothing in the index matches that. Butter can record it for you in the wild.", datasets, order: { draft: cleanDraft({}), step: "scenes" } };
 }
 
 /** Trims what a browser sent to what the model should be given. */
@@ -148,11 +188,14 @@ export function cleanHistory(raw: unknown): ChatTurn[] {
 
 export async function answer(history: ChatTurn[], state: BuyerState): Promise<AgentReply> {
   if (history.length === 0) return { text: "Tell me what data you need.", datasets: [] };
-  if (!client) return plainAnswer(history);
+  if (!client) return plainAnswer(history, state);
 
   const messages = toMessages(history);
   const found = new Map<string, SearchResult>();
   let shown: string[] = [];
+  /* The order card to bring up, if a tool asked for one this turn. */
+  let order: AgentReply["order"];
+  const tools = state.hasCompany ? [...TOOLS, ...ORDER_TOOLS] : TOOLS;
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const response = await client.beta.messages.create({
@@ -164,7 +207,7 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system: `${SYSTEM}\n\n${stateLine(state)}`,
-      tools: TOOLS,
+      tools,
       messages,
     });
 
@@ -178,13 +221,13 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
         .join("\n")
         .trim();
       const datasets = shown.flatMap((ref) => found.get(ref) ?? []);
-      return { text: text || (datasets.length > 0 ? "Here is what matches." : "Tell me more about the data you need."), datasets };
+      return { text: text || (order ? "Here is your in the wild order." : datasets.length > 0 ? "Here is what matches." : "Tell me more about the data you need."), datasets, order };
     }
 
     messages.push({ role: "assistant", content: response.content as Anthropic.ContentBlockParam[] });
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const call of calls) {
-      const input = (call.input ?? {}) as { query?: unknown; refs?: unknown };
+      const input = (call.input ?? {}) as { query?: unknown; refs?: unknown; other_scene?: unknown };
       if (call.name === "search_data" && typeof input.query === "string") {
         const hits = (await searchIndex(input.query.slice(0, 200))).slice(0, 20);
         for (const hit of hits) found.set(hit.ref, hit);
@@ -199,6 +242,9 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
           content: unknown.length > 0 ? `Shown: ${shown.join(", ") || "none"}. Not shown, because no search returned them: ${unknown.join(", ")}.` : `Shown: ${shown.join(", ")}.`,
           is_error: shown.length === 0,
         });
+      } else if (call.name === "start_wild_order" && state.hasCompany) {
+        order = { draft: cleanDraft({ ...input, otherScene: input.other_scene }), step: "scenes" };
+        results.push({ type: "tool_result", tool_use_id: call.id, content: "The Scenes card is up in the chat. The buyer goes through the cards from there." });
       } else {
         results.push({ type: "tool_result", tool_use_id: call.id, content: "Unknown tool or bad input.", is_error: true });
       }
@@ -207,5 +253,5 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
   }
 
   /* Out of steps: show what was chosen rather than nothing. */
-  return { text: "Here is what I found so far.", datasets: shown.flatMap((ref) => found.get(ref) ?? []) };
+  return { text: "Here is what I found so far.", datasets: shown.flatMap((ref) => found.get(ref) ?? []), order };
 }

@@ -4,24 +4,29 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifyBuyerSession } from "../../lib/buyer-auth";
 import { canManage } from "../../lib/buyer-roles.mjs";
-import { readOrderForm } from "../../lib/order-terms.mjs";
+import { cleanDraft, draftFields, readOrderForm } from "../../lib/order-terms.mjs";
 import { acceptOrder, cancelOrder, placeOrder } from "../../lib/orders";
 
-export type OrderFormState = { status: "idle" | "error"; message?: string; errors?: Record<string, string> };
+export type SendOrderResult = { id: number } | { error: string };
 
-/** Places a work order with its bid and opens it. An owner or admin's goes on the market at once; a member's waits for one of them. */
-export async function placeOrderAction(_prev: OrderFormState, formData: FormData): Promise<OrderFormState> {
+/**
+ * Places an in the wild order, with its bid, from the chat's cards and says
+ * which one it is. An owner or admin's goes on the market at once; a member's
+ * waits for one of them. The picks are checked again here, whatever the cards
+ * let through.
+ */
+export async function sendOrderAction(draft: unknown): Promise<SendOrderResult> {
   const buyer = await verifyBuyerSession();
-  if (!buyer) return { status: "error", message: "Log in again to send." };
-  if (buyer.buyerId === null) return { status: "error", message: "Work orders open once Butter has set up your account." };
+  if (!buyer) return { error: "Log in again to send." };
+  if (buyer.buyerId === null) return { error: "In the wild orders open once Butter has set up your account." };
 
-  const read = readOrderForm(formData, new Date().toISOString().slice(0, 10));
-  if (!read.ok) return { status: "error", errors: read.errors };
+  const read = readOrderForm(draftFields(cleanDraft(draft)), new Date().toISOString().slice(0, 10));
+  if (!read.ok) return { error: Object.values(read.errors)[0] };
 
   const id = await placeOrder({ buyerId: buyer.buyerId, memberId: buyer.memberId, commits: canManage(buyer.role) }, read.order);
-  revalidatePath("/orders");
+  revalidatePath("/orders", "layout");
   revalidatePath("/market");
-  redirect(`/orders/${id}`);
+  return { id };
 }
 
 /** Accepts the price on an order a member placed. It commits the account, so only an owner or admin can. */

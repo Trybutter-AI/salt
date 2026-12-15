@@ -9470,7 +9470,7 @@ body[data-wb-rail="collapsed"] .workbench {
   }
 }
 
-/* ── Work orders, in the buyer app ── */
+/* ── In the wild orders, in the buyer app ── */
 .buyerPanelTop {
   margin: 0 0 1.5rem;
 }
@@ -9560,11 +9560,6 @@ body[data-wb-rail="collapsed"] .workbench {
 .orderNotes {
   white-space: pre-wrap;
 }
-fieldset.orderPicks {
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
 @media (max-width: 780px) {
   .orderSteps {
     grid-auto-flow: row;
@@ -9576,4 +9571,143 @@ fieldset.orderPicks {
     padding-left: 0;
     border-left: 0;
   }
+}
+
+/* ── An in the wild order, asked in the chat one card at a time ── */
+.orderFlow {
+  margin: 0 0 1.5rem;
+}
+.orderFlow .orderFlowStep {
+  margin: 0 0 0.35rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.orderFlowAsk {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.orderFlowAsk > legend {
+  padding: 0;
+  margin: 0 0 0.9rem;
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+.orderCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.6rem;
+  max-width: 52rem;
+}
+.orderCardsArt {
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+}
+.orderCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.75rem;
+  border: var(--rule) solid var(--line-soft);
+  background: var(--surface);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background-color 0.12s,
+    transform 0.12s;
+  animation: orderCardIn 0.28s ease-out backwards;
+}
+/* The cards arrive one after another, like a turn being typed. */
+.orderCard:nth-child(n + 2) { animation-delay: 0.03s; }
+.orderCard:nth-child(n + 4) { animation-delay: 0.06s; }
+.orderCard:nth-child(n + 7) { animation-delay: 0.09s; }
+.orderCard:nth-child(n + 10) { animation-delay: 0.12s; }
+@keyframes orderCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+}
+.orderCard:hover {
+  border-color: var(--blue);
+}
+.orderCard:has(input:is([type="checkbox"], [type="radio"]):checked) {
+  border-color: var(--blue);
+  background: var(--butter-yellow-soft);
+}
+.orderCard:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* A tick in the corner of a picked card. */
+.orderCard:has(input:is([type="checkbox"], [type="radio"]):checked)::after {
+  content: "";
+  position: absolute;
+  top: 0.55rem;
+  right: 0.6rem;
+  width: 0.7rem;
+  height: 0.35rem;
+  border-left: 2px solid var(--blue);
+  border-bottom: 2px solid var(--blue);
+  transform: rotate(-45deg);
+}
+.orderCardArt {
+  display: block;
+  padding: 0.35rem 0.25rem 0.15rem;
+  background: var(--line-faint);
+}
+/* A scene runs at working speed while its card is hovered or picked. */
+.orderCard:hover .pxScene,
+.orderCard:has(input:checked) .pxScene {
+  --px-dur: 0.9s;
+}
+.orderCardName {
+  font-weight: 600;
+  padding-right: 1rem;
+}
+.orderFlowFacts {
+  max-width: 40rem;
+  margin: 0;
+  border-top: var(--rule) solid var(--line-soft);
+}
+.orderFlowFacts > div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: var(--rule) solid var(--line-soft);
+  font-size: 0.88rem;
+}
+.orderFlowFacts dt {
+  opacity: 0.6;
+}
+.orderFlowFacts dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.orderFlow > .formFieldErr {
+  display: block;
+  margin: 0.9rem 0 0;
+}
+.orderFlowNav {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-top: 1.1rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orderCard {
+    animation: none;
+    transition: none;
+  }
+}
+.buyerChatEnd {
+  scroll-margin-bottom: 6rem;
+}
+.orderFlow .orderFlowHint {
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.65;
 }

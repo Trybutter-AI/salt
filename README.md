@@ -157,14 +157,47 @@ named for the cart this used to be. Footage collected for the buyer's company
 is not listed here; `/samples/footage/[fileId]` is only the gate in front of
 the bucket, described under Assignments.
 
-### Work orders
+### In the wild orders
 
-`/orders` is where an account commissions footage. **New order** asks what to
-record: scenes, where, the hardware rig, how many hours, by when, on what
-rights, any tasks or notes, and a bid: the most the account pays per
-delivered hour (`lib/order-terms.mjs` holds the choices and the check). Any
-member can place one. An owner's or admin's is committed as it is placed and
-goes on the market at once; a member's waits as Quoted for one of them to
+`/orders` is where an account commissions in the wild data: footage recorded
+for it by working people in real workplaces. The app calls these **In the
+wild orders**; Butter App's side of the same thing is a work order.
+
+An order is placed in the Get started chat, on cards the agent brings up one
+step at a time (`ORDER_STEPS` in `lib/order-terms.mjs`, drawn by
+`OrderCards`):
+
+1. Scenes: a card for each kind of workplace, each with its own animation,
+   and a card to type one the list does not have. Any number can be picked.
+2. Where: broad regions, any number, none meaning anywhere. No countries.
+3. Hardware rig: the rigs Butter fields (UMI, Stereo, Stereo with SLAM) or
+   the buyer's own, which brings up a card to describe it.
+4. Rights: Exclusive, Non-exclusive, or both. Exclusive alone is exclusive
+   only. `licenses` keeps what was picked; `license` is the one type the
+   order is filed under, the looser of them.
+5. Hours: a few amounts as cards, or another.
+6. Needed by: no deadline, one, three or six months, or another day.
+7. Bid: the most the account pays per delivered hour, typed in US$. No
+   prices are offered. It is the order's price (`rate_cents_per_hour`).
+8. Tasks and notes, which can be left empty.
+
+Cards are only picked, never typed in. While a card is up the chat box
+stops being the chat: it takes the answer the cards do not have (another
+scene, the buyer's own rig, another amount or day, the bid, the notes;
+`stepTyped`), it is shut on a card with nothing to type, and its button is
+**Next**. The last card reads the order back and the button is **Send**.
+Each answer is said in the chat as the buyer's turn.
+
+The steps and their choices are fixed; the agent only decides when they come
+up. It has one tool for that (`lib/agent.ts`): `start_wild_order` brings up
+the first card, with anything the buyer already said ticked. No turn reaches
+the agent while an order is open. **New order** on `/orders` opens the chat
+with the first card already up (`/start?order=new`). With no
+`ANTHROPIC_API_KEY` the cards still come up, from New order or when a search
+finds nothing.
+
+Any member can place one. An owner's or admin's is committed as it is placed
+and goes on the market at once; a member's waits as Quoted for one of them to
 accept the price. It belongs to the account, so every member sees it.
 
 `/market` is the open book: what workspaces ask and what buyers bid, per
