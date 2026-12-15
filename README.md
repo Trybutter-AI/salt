@@ -211,9 +211,12 @@ a delivered one for the length written down when it was sent. The page asks
 for itself again every thirty seconds while it is on screen. Which workspace
 collects, and what Butter pays it, are never read.
 
-Linking does not start collection or a delivery: the work order, its
-assignments and the batches are still made in the seller app, and the
-delivery service still does not read the buyer's delivery details.
+Linking does not start collection or a delivery: the assignments and the
+batches are still made in the seller app, and the delivery service still does
+not read the buyer's delivery details. The seller app can make the link
+itself: a SOW invite sent there with `buyer_order` (its
+`POST /api/admin/sow-invites`) is linked to the order when the workspace
+accepts it, so `link` here is only for work that was not offered that way.
 
 ### SOWs and licenses
 
