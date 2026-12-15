@@ -315,13 +315,13 @@ test("the book lists committed bids and open asks without names, less the hours 
   /* Who posted a line is a code and no more; a bid's time frame is what its deadline allows. */
   assert.match(book.asks[0].party, /^Seller [0-9A-F]{4}$/);
   assert.deepEqual(ours.map((b) => [b.party, b.timeframe]), [
-    [partyCode("buyer", rival), "Any"],
-    [partyCode("buyer", buyer), "Any"],
+    [partyCode("buyer", rival), "Open"],
+    [partyCode("buyer", buyer), "Open"],
   ]);
   assert.notEqual(partyCode("buyer", rival), partyCode("buyer", buyer));
   assert.deepEqual(
     ["2026-12-15", "2026-12-25", "2027-01-20", "2027-06-01", null].map((due) => timeframeOf(due, "2026-12-15")),
-    ["ASAP", "< 1 wk", "< 1 mo", "< 3 mo", "Any"],
+    ["ASAP", "< 1 wk", "< 1 mo", "< 3 mo", "Open"],
   );
 
   /* The service matched 50 hours of the ask to our bid; the invite is unanswered. */
