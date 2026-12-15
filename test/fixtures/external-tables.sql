@@ -240,6 +240,7 @@ CREATE TABLE IF NOT EXISTS sow_invites (
 CREATE TABLE IF NOT EXISTS market_asks (
   id BIGSERIAL PRIMARY KEY,
   org_id BIGINT NOT NULL,
+  listing_id BIGINT,
   scenes TEXT[] NOT NULL,
   region TEXT NOT NULL,
   rigs TEXT[] NOT NULL,

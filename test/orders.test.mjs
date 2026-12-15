@@ -187,7 +187,7 @@ test("the book lists committed bids and open asks without names, less the hours 
     [mine, 900, 120, true],
   ]);
   assert.deepEqual(book.asks, [
-    { id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80, centsPerHour: 500, mine: false },
+    { id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80, centsPerHour: 500, mine: false, recorded: false },
   ]);
 
   /* The service matched 50 hours of the ask to our bid; the invite is unanswered. */

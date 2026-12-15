@@ -169,7 +169,9 @@ accept the price. It belongs to the account, so every member sees it.
 
 `/market` is the open book: what workspaces ask and what buyers bid, per
 delivered hour, with the hours still open and without names (`lib/market.mjs`).
-Asks are posted in Butter App (`market_asks`). The Butter Market service
+Asks are posted in Butter App (`market_asks`): work a workspace will collect, or
+one of its listings, marked Recorded, which is sold as it stands under a
+listing license and only to an order for a non-exclusive license. The Butter Market service
 (`butter-market`) pairs an ask with a bid that covers it and sends the
 workspace a SOW invite; when the workspace accepts, the work is linked to the
 order by itself. An order's page shows how many of its hours are matched. An
