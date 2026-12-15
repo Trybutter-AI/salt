@@ -11,6 +11,7 @@ export default function BuyerSidebar({ saved, quoted, due }: { saved: number; qu
     { href: "/start", label: "Get started", count: 0 },
     { href: "/samples", label: "Sample room", count: saved },
     { href: "/orders", label: "Work orders", count: quoted },
+    { href: "/market", label: "Market", count: 0 },
     { href: "/licenses", label: "SOWs and licenses", count: 0 },
     { href: "/delivery", label: "Delivery", count: 0 },
     ...(due === null ? [] : [{ href: "/payment", label: "Payment", count: due }]),

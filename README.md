@@ -161,17 +161,27 @@ the bucket, described under Assignments.
 
 `/orders` is where an account commissions footage. **New order** asks what to
 record: scenes, where, the hardware rig, how many hours, by when, on what
-rights, and any tasks or notes (`lib/order-terms.mjs` holds the choices and
-the check). Any member can place one. It belongs to the account, so every
-member sees it.
+rights, any tasks or notes, and a bid: the most the account pays per
+delivered hour (`lib/order-terms.mjs` holds the choices and the check). Any
+member can place one. An owner's or admin's is committed as it is placed and
+goes on the market at once; a member's waits as Quoted for one of them to
+accept the price. It belongs to the account, so every member sees it.
+
+`/market` is the open book: what workspaces ask and what buyers bid, per
+delivered hour, with the hours still open and without names (`lib/market.mjs`).
+Asks are posted in Butter App (`market_asks`). The Butter Market service
+(`butter-market`) pairs an ask with a bid that covers it and sends the
+workspace a SOW invite; when the workspace accepts, the work is linked to the
+order by itself. An order's page shows how many of its hours are matched. An
+order nothing is matched to can still be cancelled.
 
 An order moves through six stages, drawn across the top of its page:
 
 | Stage | What happened |
 |---|---|
 | Requested | The buyer sent it. |
-| Quoted | Butter put a price per delivered hour on it. |
-| Confirmed | An owner or admin accepted the price. |
+| Quoted | It has a price (its bid, or one Butter put on it) that no owner or admin has accepted. |
+| Confirmed | An owner or admin committed to the price. It is a bid on the market. |
 | Collecting | Butter linked the work orders in Butter App that collect for it. |
 | Delivering | The first batch landed. |
 | Complete | Butter closed it. |

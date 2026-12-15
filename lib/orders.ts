@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "./db";
 import { readDeliveries, readProgress } from "./order-progress.mjs";
+import { matchedHours, readBook } from "./market.mjs";
 import { costCents, hoursOf, unbilledHours, type OrderInput } from "./order-terms.mjs";
 
 /**
@@ -101,13 +102,24 @@ export async function countQuoted(buyerId: number): Promise<number> {
   return count;
 }
 
-export async function placeOrder(buyer: { buyerId: number; memberId: number }, order: OrderInput): Promise<number> {
+/**
+ * Places an order with its bid: the most the account pays per delivered hour.
+ * An owner or admin commits the account by placing it, so theirs goes on the
+ * market at once. A member's waits for one of them to accept the price.
+ */
+export async function placeOrder(
+  buyer: { buyerId: number; memberId: number; commits: boolean },
+  order: OrderInput
+): Promise<number> {
   const [row] = await db()<{ id: string }[]>`
     INSERT INTO buyer_orders (buyer_id, member_id, title, scenes, other_scene, regions, countries, rigs, rig_note,
-                              hours, due_on, license, notes)
+                              hours, due_on, license, notes, rate_cents_per_hour, status, quoted_at,
+                              accepted_at, accepted_by)
     VALUES (${buyer.buyerId}, ${buyer.memberId}, ${order.title}, ${order.scenes}, ${order.otherScene},
             ${order.regions}, ${order.countries}, ${order.rigs}, ${order.rigNote},
-            ${order.hours}, ${order.dueOn}, ${order.license}, ${order.notes})
+            ${order.hours}, ${order.dueOn}, ${order.license}, ${order.notes}, ${order.bidCents},
+            ${buyer.commits ? "accepted" : "quoted"}, now(),
+            ${buyer.commits ? db()`now()` : null}, ${buyer.commits ? buyer.memberId : null})
     RETURNING id
   `;
   return Number(row.id);
@@ -123,14 +135,34 @@ export async function acceptOrder(buyer: { buyerId: number; memberId: number }, 
   return rows.length > 0;
 }
 
-/** Calls an order off before it was accepted. After that it is Butter's to end. */
+/**
+ * Calls an order off: before its price was accepted, or while it is a bid on
+ * the market that nothing has been matched to. Once work is matched or
+ * collecting it is Butter's to end.
+ */
 export async function cancelOrder(buyerId: number, orderId: number): Promise<boolean> {
+  const taken = await matchedHours(db(), [orderId]);
   const rows = await db()`
     UPDATE buyer_orders SET status = 'cancelled', cancelled_at = now()
-    WHERE id = ${orderId} AND buyer_id = ${buyerId} AND status IN ('requested', 'quoted')
+    WHERE id = ${orderId} AND buyer_id = ${buyerId}
+      AND (status IN ('requested', 'quoted')
+           OR (status = 'accepted' AND ${!taken.has(orderId)}
+               AND NOT EXISTS (SELECT 1 FROM buyer_order_work w WHERE w.order_id = buyer_orders.id)))
     RETURNING id
   `;
   return rows.length > 0;
+}
+
+/** Hours of an order the market has matched to workspaces, by order. An order with none is absent. */
+export async function orderMatched(orderIds: number[]): Promise<Map<number, number>> {
+  if (!sql || orderIds.length === 0) return new Map();
+  return matchedHours(sql, orderIds);
+}
+
+/** The market's open book, without names. */
+export async function marketBook(buyerId: number | null) {
+  if (!sql) return { bids: [], asks: [] };
+  return readBook(sql, buyerId);
 }
 
 /* ── Progress, read from the seller app's tables ── */

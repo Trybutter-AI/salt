@@ -9,7 +9,7 @@ import { acceptOrder, cancelOrder, placeOrder } from "../../lib/orders";
 
 export type OrderFormState = { status: "idle" | "error"; message?: string; errors?: Record<string, string> };
 
-/** Places a work order for the account and opens it. Any member can ask. */
+/** Places a work order with its bid and opens it. An owner or admin's goes on the market at once; a member's waits for one of them. */
 export async function placeOrderAction(_prev: OrderFormState, formData: FormData): Promise<OrderFormState> {
   const buyer = await verifyBuyerSession();
   if (!buyer) return { status: "error", message: "Log in again to send." };
@@ -18,12 +18,13 @@ export async function placeOrderAction(_prev: OrderFormState, formData: FormData
   const read = readOrderForm(formData, new Date().toISOString().slice(0, 10));
   if (!read.ok) return { status: "error", errors: read.errors };
 
-  const id = await placeOrder({ buyerId: buyer.buyerId, memberId: buyer.memberId }, read.order);
+  const id = await placeOrder({ buyerId: buyer.buyerId, memberId: buyer.memberId, commits: canManage(buyer.role) }, read.order);
   revalidatePath("/orders");
+  revalidatePath("/market");
   redirect(`/orders/${id}`);
 }
 
-/** Accepts Butter's price on an order. It commits the account, so only an owner or admin can. */
+/** Accepts the price on an order a member placed. It commits the account, so only an owner or admin can. */
 export async function acceptOrderAction(formData: FormData): Promise<void> {
   const buyer = await verifyBuyerSession();
   const id = Number(formData.get("id"));
@@ -31,9 +32,10 @@ export async function acceptOrderAction(formData: FormData): Promise<void> {
   if (buyer.buyerId === null || !canManage(buyer.role) || !Number.isInteger(id)) return;
   await acceptOrder({ buyerId: buyer.buyerId, memberId: buyer.memberId }, id);
   revalidatePath("/orders", "layout");
+  revalidatePath("/market");
 }
 
-/** Calls off an order nobody has accepted a price on. */
+/** Calls off an order nothing has been matched to. */
 export async function cancelOrderAction(formData: FormData): Promise<void> {
   const buyer = await verifyBuyerSession();
   const id = Number(formData.get("id"));
@@ -41,4 +43,5 @@ export async function cancelOrderAction(formData: FormData): Promise<void> {
   if (buyer.buyerId === null || !canManage(buyer.role) || !Number.isInteger(id)) return;
   await cancelOrder(buyer.buyerId, id);
   revalidatePath("/orders", "layout");
+  revalidatePath("/market");
 }

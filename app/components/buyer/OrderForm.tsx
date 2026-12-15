@@ -81,6 +81,11 @@ export default function OrderForm() {
         {error("hours")}
       </label>
       <label className="formField">
+        <span className="formLabel">Bid, US$ per hour</span>
+        <input name="bid" type="number" min="0.01" step="0.01" inputMode="decimal" className="formInput" aria-invalid={Boolean(errors.bid) || undefined} required />
+        {error("bid") || <span className="formHint">The most you pay for a delivered hour.</span>}
+      </label>
+      <label className="formField">
         <span className="formLabel">Needed by</span>
         <input name="dueOn" type="date" className="formInput" aria-invalid={Boolean(errors.dueOn) || undefined} />
         {error("dueOn")}
