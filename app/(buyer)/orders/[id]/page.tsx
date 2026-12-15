@@ -6,12 +6,13 @@ import { acceptOrderAction, cancelOrderAction } from "../../../actions/orders";
 import { payAction } from "../../../actions/payment";
 import { requireBuyer } from "../../../../lib/buyer-portal";
 import { canManage } from "../../../../lib/buyer-roles.mjs";
-import { getDelivery } from "../../../../lib/delivery";
+import { destinationName, getDelivery, getOrderDelivery } from "../../../../lib/delivery";
 import {
   ORDER_REGIONS,
   ORDER_RIGS,
   ORDER_SCENES,
   ORDER_STAGES,
+  kindName,
   rightsAsked,
   costCents,
   hoursOf,
@@ -22,7 +23,7 @@ import { getOrder, orderDeliveries, orderMatched, orderMatchedPrice, orderProgre
 import { PAYMENT_OPEN, canTakePayment, listPayments, money, settleReturn } from "../../../../lib/payments";
 import { day } from "../../../../lib/format";
 
-export const metadata: Metadata = { title: "In the wild order", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Order", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /**
@@ -48,14 +49,17 @@ export default async function OrderPage({
   const order = await getOrder(buyer.buyerId, id);
   if (!order) notFound();
 
-  const [progressById, matchedById, matchedPriceById, days, destination, payments] = await Promise.all([
+  const [progressById, matchedById, matchedPriceById, days, accountDestination, ownDestination, payments] = await Promise.all([
     orderProgress([id]),
     orderMatched([id]),
     orderMatchedPrice([id]),
     orderDeliveries(id),
     getDelivery(buyer.buyerId),
+    getOrderDelivery(id),
     PAYMENT_OPEN ? listPayments(buyer.buyerId).then((all) => all.filter((p) => p.orderId === id)) : [],
   ]);
+  /* Where this order is delivered: its own destination, or else the account's. */
+  const destination = ownDestination ?? accountDestination;
   const progress = progressById.get(id)!;
   /* Hours the market has paired with a workspace so far. */
   const matched = matchedById.get(id) ?? 0;
@@ -71,13 +75,13 @@ export default async function OrderPage({
   const canPay = canTakePayment();
 
   const facts: [string, string][] = [
-    ["Data", "In the wild"],
     ["Scenes", listed(ORDER_SCENES, order.scenes, order.otherScene)],
     ["Where", where || "Anywhere"],
     ["Hardware rig", [listed(ORDER_RIGS, order.rigs), order.rigNote].filter(Boolean).join(". ")],
     ["Hours", order.hours.toLocaleString("en-US")],
-    ["Needed by", day(order.dueOn) ?? "No deadline"],
+    ["Needed by", order.kind === "shelf" ? "" : (day(order.dueOn) ?? "No deadline")],
     ["Rights", rightsAsked(order.licenses)],
+    ["Expires", day(order.expiresOn) ?? ""],
     ["Tasks and notes", order.notes],
     ["Ordered", [day(order.createdAt.toISOString()), order.placedBy].filter(Boolean).join(" by ")],
   ];
@@ -85,9 +89,21 @@ export default async function OrderPage({
   return (
     <main className="buyerPage">
       <LiveRefresh />
-      <h1 className="buyerH2 buyerH2First">
-        {order.title} <span className="orderNumber">#{order.id}</span>
-      </h1>
+      {/* The title, with the one thing that ends the order beside it. */}
+      <header className="orderTop">
+        <h1 className="buyerH2 buyerH2First">
+          <span className="orderKind">{kindName(order.kind)}</span>
+          {order.title} <span className="orderNumber">#{order.id}</span>
+        </h1>
+        {(order.status === "requested" || (order.status === "accepted" && !progress.linked && matched === 0)) && manages && (
+          <form action={cancelOrderAction}>
+            <input type="hidden" name="id" value={order.id} />
+            <button type="submit" className="formLinkBtn">
+              Cancel order
+            </button>
+          </form>
+        )}
+      </header>
 
       {stage === "cancelled" ? (
         <p className="buyerNotice">Cancelled.</p>
@@ -180,15 +196,6 @@ export default async function OrderPage({
         ) : (
           <p className="wbEmpty">An owner or admin accepts the price.</p>
         ))}
-      {((order.status === "requested") || (order.status === "accepted" && !progress.linked && matched === 0)) && manages && (
-        <form action={cancelOrderAction} className="buyerPanelAction orderCancel">
-          <input type="hidden" name="id" value={order.id} />
-          <button type="submit" className="formLinkBtn">
-            Cancel order
-          </button>
-        </form>
-      )}
-
       {underway && (
         <>
           <h2 className="buyerH2">Delivery</h2>
@@ -213,28 +220,6 @@ export default async function OrderPage({
           <div className="orderBar" role="progressbar" aria-label="Delivered" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}>
             <span style={{ width: `${share}%` }} />
           </div>
-
-          <table className="wbTable buyerList buyerFacts">
-            <tbody>
-              <tr>
-                <th scope="row">Destination</th>
-                <td>
-                  {destination ? (
-                    <span className="wbMono">
-                      {destination.settings.kind === "s3"
-                        ? [destination.settings.bucket, destination.settings.prefix].filter(Boolean).join("/")
-                        : `${destination.settings.account}/${destination.settings.container}`}
-                    </span>
-                  ) : (
-                    "No delivery destination saved."
-                  )}{" "}
-                  <Link href="/delivery" className="portalRowLink">
-                    {destination ? "Change" : "Set up"}
-                  </Link>
-                </td>
-              </tr>
-            </tbody>
-          </table>
 
           {days.length > 0 && (
             <table className="wbTable buyerList">
@@ -310,9 +295,25 @@ export default async function OrderPage({
         </>
       )}
 
-      <h2 className="buyerH2">Order</h2>
-      <table className="wbTable buyerList buyerFacts">
+      {/* What was ordered, and where it is delivered: the order's own destination, or else the account's. */}
+      <table className="wbTable buyerList buyerFacts orderAsked">
         <tbody>
+          <tr>
+            <th scope="row">Destination</th>
+            <td>
+              {destination ? (
+                <>
+                  <span className="wbMono">{destinationName(destination.settings)}</span>
+                  {!ownDestination && " · The account's"}
+                </>
+              ) : (
+                "No delivery destination saved."
+              )}{" "}
+              <Link href={`/orders/${order.id}/delivery`} className="portalRowLink">
+                {destination ? "Change" : "Set up"}
+              </Link>
+            </td>
+          </tr>
           {facts
             .filter(([, value]) => value)
             .map(([label, value]) => (

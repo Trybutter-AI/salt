@@ -89,6 +89,7 @@ test("applies to an empty database", async () => {
     "buyer_delivery_endpoints",
     "buyer_interest",
     "buyer_members",
+    "buyer_order_delivery_endpoints",
     "buyer_order_work",
     "buyer_orders",
     "buyer_original_access",

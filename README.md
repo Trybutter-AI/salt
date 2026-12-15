@@ -202,8 +202,30 @@ Any member can place one. An owner's or admin's is committed as it is placed
 and goes on the market at once; a member's waits as Quoted for one of them to
 accept the price. It belongs to the account, so every member sees it.
 
-`/market` is the open book: what workspaces ask and what buyers bid, per
-delivered hour, with the hours still open and without names (`lib/market.mjs`).
+An order is one of two kinds (`buyer_orders.kind`). **In the wild** is footage
+recorded for the buyer: the eight steps above. **Off the shelf** is footage
+already recorded, bought as it stands: six steps (scenes, where, rig, hours,
+bid, and the day the bid stands until), always non-exclusive, with no deadline
+or tasks. `/orders/new?kind=shelf` starts one.
+
+`/market` and `/orders` (Orders) open with the same switch, Off the shelf or In
+the wild. Only Orders has New order, which starts an order of the kind on show.
+
+Market shows the open book without names (`lib/market.mjs`). Off the shelf is
+two-sided: workspaces' asks for footage they have recorded above buyers' bids
+for it, with a Side column, and each line stands until the day it expires
+(`buyer_orders.expires_on`, the seller app's `market_asks.expires_on`). A bid
+and an ask that cross while both stand are a trade, which the Butter Market
+service makes. In the wild lists buyers' open orders with their bid. A line
+opens to its details. A workspace's offer to collect is not listed to buyers.
+
+Orders lists the account's own orders in the same layout, with a status
+(`orderStatusName`): off the shelf is Open, Delivered once it trades, or Closed
+when its day passed unmet; in the wild is Open, Partly committed while some
+hours are taken and the rest still on the market, or Committed, with a bar of
+hours delivered. A line goes to the order's page, where its bid and expiry can
+be changed while nothing is matched to it. The SOWs and licenses page is out
+of the sidebar (`/licenses` still answers).
 Asks are posted in Butter App (`market_asks`): work a workspace will collect, or
 one of its listings, marked Recorded, which is sold as it stands under a
 listing license and only to an order for a non-exclusive license. The Butter Market service
