@@ -25,22 +25,27 @@ export type Payment = {
   createdAt: Date;
   paidAt: Date | null;
   receiptUrl: string | null;
+  /** The work order it is for, when it is for one. */
+  orderId: number | null;
 };
 
 export type PaymentRecord = Payment & { company: string };
 
 export class PaymentError extends Error {}
 
-type Row = Omit<Payment, "id"> & { id: string };
+type Row = Omit<Payment, "id" | "orderId"> & { id: string; orderId: string | null };
+
+const toPayment = (r: Row): Payment => ({ ...r, id: Number(r.id), orderId: r.orderId === null ? null : Number(r.orderId), receiptUrl: safeLink(r.receiptUrl) });
 
 /**
- * Whether buyers are shown the Payment page. Off until Stripe is set up and
- * a payment has been taken end to end: while it is off the page is not in
- * the sidebar, its address is a 404, Pay does nothing, and the chat does not
- * mention payment. The table, the operator route and the webhook stay, so
- * turning it on is this one line.
+ * Whether buyers are shown payment: the Payment page and what an order has
+ * been billed. On when `BUYER_PAYMENTS_OPEN` is `1`, so it is switched on
+ * for a deployment once Stripe is set up there and a payment has been taken
+ * end to end. While it is off the page is not in the sidebar, its address
+ * is a 404, Pay does nothing, and the chat does not mention payment. The
+ * table, the operator routes and the webhook work either way.
  */
-export const PAYMENT_OPEN = false;
+export const PAYMENT_OPEN = process.env.BUYER_PAYMENTS_OPEN === "1";
 
 export function canTakePayment(): boolean {
   return stripe !== null;
@@ -65,12 +70,12 @@ export async function listPayments(buyerId: number): Promise<Payment[]> {
   if (!sql) return [];
   const rows = await sql<Row[]>`
     SELECT id, description, amount_cents AS "amountCents", currency, status,
-           created_at AS "createdAt", paid_at AS "paidAt", receipt_url AS "receiptUrl"
+           created_at AS "createdAt", paid_at AS "paidAt", receipt_url AS "receiptUrl", order_id AS "orderId"
     FROM buyer_payments
     WHERE buyer_id = ${buyerId} AND status <> 'void'
     ORDER BY created_at DESC, id DESC
   `;
-  return rows.map((r) => ({ ...r, id: Number(r.id), receiptUrl: safeLink(r.receiptUrl) }));
+  return rows.map(toPayment);
 }
 
 export async function countDue(buyerId: number): Promise<number> {
@@ -89,7 +94,9 @@ export async function countDue(buyerId: number): Promise<number> {
 export async function openCheckout(
   buyer: { buyerId: number; memberId: number; email: string },
   paymentId: number,
-  origin: string
+  origin: string,
+  /** The page to come back to: the Payment page, or the order the row is for. */
+  back = "/payment"
 ): Promise<string | null> {
   if (!sql || !stripe || !Number.isInteger(paymentId)) return null;
   const [row] = await sql<{ description: string; amountCents: number; currency: string; sessionId: string | null }[]>`
@@ -124,8 +131,8 @@ export async function openCheckout(
     customer_email: buyer.email,
     client_reference_id: String(paymentId),
     metadata: { payment_id: String(paymentId), member_id: String(buyer.memberId) },
-    success_url: `${origin}/payment?session={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/payment`,
+    success_url: `${origin}${back}?session={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}${back}`,
   });
   await sql`UPDATE buyer_payments SET stripe_session_id = ${session.id} WHERE id = ${paymentId} AND status = 'due'`;
   return session.url;
@@ -180,12 +187,12 @@ function db() {
 export async function listAllPayments(): Promise<PaymentRecord[]> {
   const rows = await db()<(Row & { company: string })[]>`
     SELECT p.id, b.name AS company, p.description, p.amount_cents AS "amountCents", p.currency, p.status,
-           p.created_at AS "createdAt", p.paid_at AS "paidAt", p.receipt_url AS "receiptUrl"
+           p.created_at AS "createdAt", p.paid_at AS "paidAt", p.receipt_url AS "receiptUrl", p.order_id AS "orderId"
     FROM buyer_payments p JOIN buyers b ON b.id = p.buyer_id
     ORDER BY p.created_at DESC, p.id DESC
     LIMIT 500
   `;
-  return rows.map((r) => ({ ...r, id: Number(r.id) }));
+  return rows.map((r) => ({ ...toPayment(r), receiptUrl: r.receiptUrl, company: r.company }));
 }
 
 /** Puts an amount on a company's Payment page. `company` is a buyer as Butter App names it. */

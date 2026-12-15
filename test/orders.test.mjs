@@ -1,0 +1,143 @@
+/**
+ * Work orders: the check on what a buyer sends, where an order stands, and
+ * the count of what has been recorded and delivered for it.
+ *
+ * The progress queries are the real ones (`lib/order-progress.mjs`), run
+ * against the migrations and the seller app's tables as this app knows them.
+ * Requires a throwaway Postgres in `DATABASE_URL`, like the schema test.
+ */
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { after, test } from "node:test";
+import postgres from "postgres";
+import { readDeliveries, readProgress } from "../lib/order-progress.mjs";
+import { costCents, hoursOf, orderStage, readOrderForm, unbilledHours } from "../lib/order-terms.mjs";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error("DATABASE_URL is required. Point it at a throwaway Postgres.");
+if (!/test/i.test(decodeURIComponent(new URL(url).pathname))) {
+  throw new Error("Refusing to run: DATABASE_URL is not named like a test database, and this drops the public schema.");
+}
+
+const sql = postgres(url, { max: 1, ssl: /localhost|127\.0\.0\.1/.test(url) ? false : "require", onnotice: () => {} });
+after(() => sql.end());
+
+const form = (fields) => {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) for (const v of [value].flat()) data.append(name, v);
+  return data;
+};
+const asked = { scenes: ["food", "retail"], regions: "africa", rigs: "head", hours: "120", license: "exclusive" };
+
+test("reads an order as it was picked, and names it", () => {
+  const read = readOrderForm(form({ ...asked, dueOn: "2027-03-01", notes: "  Knife work  " }), "2026-12-14");
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.order.scenes, ["food", "retail"]);
+  assert.equal(read.order.hours, 120);
+  assert.equal(read.order.dueOn, "2027-03-01");
+  assert.equal(read.order.notes, "Knife work");
+  assert.equal(read.order.title, "Food, Retail, 120 hours");
+});
+
+test("refuses an order that says too little, field by field", () => {
+  const read = readOrderForm(form({ scenes: "not-a-scene", rigs: "own", hours: "0", license: "listing", dueOn: "2026-12-14" }), "2026-12-14");
+  assert.equal(read.ok, false);
+  assert.deepEqual(Object.keys(read.errors).sort(), ["dueOn", "hours", "license", "rigNote", "scenes"]);
+});
+
+test("takes a scene the list does not have, and a rig of the buyer's own once described", () => {
+  const read = readOrderForm(form({ otherScene: "Bakeries", rigs: "own", rigNote: "Two wrist cameras, shipped", hours: "12.25", license: "full" }), "2026-12-14");
+  assert.equal(read.ok, true);
+  assert.equal(read.order.hours, 12.3);
+  assert.equal(read.order.title, "Bakeries, 12.3 hours");
+});
+
+test("an accepted order is confirmed, then collecting, then delivering", () => {
+  assert.equal(orderStage("requested", { linked: false, deliveredSeconds: 0 }), "requested");
+  assert.equal(orderStage("accepted", { linked: false, deliveredSeconds: 0 }), "confirmed");
+  assert.equal(orderStage("accepted", { linked: true, deliveredSeconds: 0 }), "collecting");
+  assert.equal(orderStage("accepted", { linked: true, deliveredSeconds: 60 }), "delivering");
+  assert.equal(orderStage("complete", { linked: true, deliveredSeconds: 60 }), "complete");
+  assert.equal(orderStage("cancelled", { linked: true, deliveredSeconds: 60 }), "cancelled");
+});
+
+test("bills only delivered hours not billed yet, and never past what was ordered", () => {
+  assert.equal(hoursOf(5400), 1.5);
+  assert.equal(costCents(1.5, 1200), 1800);
+  assert.equal(unbilledHours({ orderedHours: 100, deliveredSeconds: 36 * 3600, billedHours: 10 }), 26);
+  assert.equal(unbilledHours({ orderedHours: 20, deliveredSeconds: 36 * 3600, billedHours: 0 }), 20);
+  assert.equal(unbilledHours({ orderedHours: 20, deliveredSeconds: 3600, billedHours: 5 }), 0);
+});
+
+test("counts what was recorded, staged and delivered under the work linked to an order", async () => {
+  await sql.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+  await promisify(execFile)("node", [path.join(ROOT, "scripts", "migrate.mjs")], { env: { ...process.env, DATABASE_URL: url } });
+  await sql.unsafe(await readFile(path.join(ROOT, "test", "fixtures", "external-tables.sql"), "utf8"));
+
+  const [{ id: buyer }] = await sql`INSERT INTO buyers (username, password_hash, name, status) VALUES ('acme', 'x', 'Acme Robotics', 'approved') RETURNING id`;
+  const [{ id: other }] = await sql`INSERT INTO buyers (username, password_hash, name, status) VALUES ('other', 'x', 'Other Lab', 'approved') RETURNING id`;
+  const [{ id: org }] = await sql`INSERT INTO organizations (name) VALUES ('Seller') RETURNING id`;
+  const [{ id: below }] = await sql`INSERT INTO organizations (name) VALUES ('Seller below') RETURNING id`;
+
+  const order = async (buyerId) =>
+    (await sql`
+      INSERT INTO buyer_orders (buyer_id, title, scenes, rigs, hours, license, status, rate_cents_per_hour)
+      VALUES (${buyerId}, 'Kitchens', '{food}', '{head}', 10, 'full', 'accepted', 1200) RETURNING id
+    `)[0].id;
+  const mine = Number(await order(buyer));
+  const unlinked = Number(await order(buyer));
+  const theirs = Number(await order(other));
+
+  const contract = async (orgId, buyerId, parent = null) =>
+    (await sql`INSERT INTO contracts (buyer_id, org_id, parent_contract_id) VALUES (${buyerId}, ${orgId}, ${parent}) RETURNING id`)[0].id;
+  const top = await contract(org, buyer);
+  const child = await contract(below, buyer, top);
+  const elsewhere = await contract(org, other);
+  await sql`INSERT INTO buyer_order_work (order_id, contract_id) VALUES (${mine}, ${top}), (${theirs}, ${elsewhere})`;
+
+  let n = 0;
+  /** A recording of `seconds` under a contract; `state` is recorded, staged or delivered. */
+  const recording = async (orgId, contractId, seconds, state, batchStatus = "done") => {
+    const [{ id: assignment }] = await sql`INSERT INTO assignments (org_id, task, contract_id) VALUES (${orgId}, 'Prep', ${contractId}) RETURNING id`;
+    const [{ id: episode }] = await sql`
+      INSERT INTO data_episodes (org_id, assignment_id, capture_id, ready_for_delivery_at)
+      VALUES (${orgId}, ${assignment}, ${`c${++n}`}, ${state === "recorded" ? null : new Date()}) RETURNING id
+    `;
+    /* Two lenses of one recording: it is as long as one of them, not both. */
+    for (const name of ["Camera0.mp4", "Camera1.mp4"]) {
+      await sql`INSERT INTO data_files (org_id, episode_id, object_key, filename, size_bytes, duration_seconds) VALUES (${orgId}, ${episode}, ${`k${n}${name}`}, ${name}, 1, ${seconds})`;
+    }
+    if (state !== "delivered") return episode;
+    const [{ id: delivery }] = await sql`
+      INSERT INTO buyer_deliveries (partner, date_folder, status, finished_at) VALUES ('acme', '20261210', ${batchStatus}, '2026-12-10T08:00:00Z') RETURNING id
+    `;
+    await sql`INSERT INTO buyer_delivery_episodes (delivery_id, episode_id, org_id, assignment_id, duration_seconds) VALUES (${delivery}, ${episode}, ${orgId}, ${assignment}, ${seconds})`;
+    return episode;
+  };
+
+  await recording(org, top, 3600, "recorded");
+  await recording(org, top, 1800, "staged");
+  const gone = await recording(org, top, 7200, "delivered");
+  await recording(below, child, 3600, "delivered");
+  await recording(org, top, 900, "delivered", "failed");
+  await recording(org, elsewhere, 36000, "delivered");
+  /* Delivered under a copyright assignment: the files are deleted and the batch remembers the length. */
+  await sql`DELETE FROM data_files WHERE episode_id = ${gone}`;
+
+  const rows = await readProgress(sql, [mine, unlinked]);
+  assert.equal(rows.length, 1, "an order with no work linked has no row");
+  const [p] = rows;
+  assert.equal(p.orderId, mine);
+  assert.equal(p.recordings, 5);
+  assert.equal(p.recordedSeconds, 3600 + 1800 + 7200 + 3600 + 900);
+  assert.equal(p.stagedSeconds, 1800 + 900, "staged, and one whose batch failed and is still to go");
+  assert.equal(p.deliveredSeconds, 7200 + 3600, "finished batches only, the workspace below included, and nobody else's order");
+
+  assert.deepEqual(await readDeliveries(sql, mine), [{ day: "2026-12-10", recordings: 2, seconds: 10800 }]);
+  assert.deepEqual(await readDeliveries(sql, unlinked), []);
+});

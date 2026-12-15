@@ -1,0 +1,312 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import LiveRefresh from "../../../components/buyer/LiveRefresh";
+import { acceptOrderAction, cancelOrderAction } from "../../../actions/orders";
+import { payAction } from "../../../actions/payment";
+import { requireBuyer } from "../../../../lib/buyer-portal";
+import { canManage } from "../../../../lib/buyer-roles.mjs";
+import { getDelivery } from "../../../../lib/delivery";
+import {
+  ORDER_LICENSES,
+  ORDER_REGIONS,
+  ORDER_RIGS,
+  ORDER_SCENES,
+  ORDER_STAGES,
+  costCents,
+  hoursOf,
+  listed,
+  orderStage,
+} from "../../../../lib/order-terms.mjs";
+import { getOrder, orderDeliveries, orderProgress } from "../../../../lib/orders";
+import { PAYMENT_OPEN, canTakePayment, listPayments, money, settleReturn } from "../../../../lib/payments";
+import { day } from "../../../../lib/format";
+
+export const metadata: Metadata = { title: "Work order", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+/**
+ * One work order: what was asked for, Butter's price and the button that
+ * accepts it, then collection and delivery as they happen, and what has
+ * been billed. The figures are read again while the page is open.
+ */
+export default async function OrderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ session?: string | string[]; failed?: string | string[] }>;
+}) {
+  const { id: raw } = await params;
+  const id = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  const buyer = await requireBuyer(`/orders/${raw}`);
+  if (buyer.buyerId === null || !Number.isInteger(id)) notFound();
+
+  const { session, failed } = await searchParams;
+  if (PAYMENT_OPEN && typeof session === "string") await settleReturn(buyer.buyerId, session);
+
+  const order = await getOrder(buyer.buyerId, id);
+  if (!order) notFound();
+
+  const [progressById, days, destination, payments] = await Promise.all([
+    orderProgress([id]),
+    orderDeliveries(id),
+    getDelivery(buyer.buyerId),
+    PAYMENT_OPEN ? listPayments(buyer.buyerId).then((all) => all.filter((p) => p.orderId === id)) : [],
+  ]);
+  const progress = progressById.get(id)!;
+  const stage = orderStage(order.status, progress);
+  const reached = ORDER_STAGES.findIndex((s) => s.id === stage);
+  const manages = canManage(buyer.role);
+  const underway = order.status === "accepted" || order.status === "complete";
+  const delivered = hoursOf(progress.deliveredSeconds);
+  const share = Math.min(100, Math.round((delivered / order.hours) * 100));
+  const where = listed(ORDER_REGIONS, order.regions, order.countries);
+  const canPay = canTakePayment();
+
+  const facts: [string, string][] = [
+    ["Scenes", listed(ORDER_SCENES, order.scenes, order.otherScene)],
+    ["Where", where || "Anywhere"],
+    ["Hardware rig", [listed(ORDER_RIGS, order.rigs), order.rigNote].filter(Boolean).join(". ")],
+    ["Hours", order.hours.toLocaleString("en-US")],
+    ["Needed by", day(order.dueOn) ?? "No date"],
+    ["Rights", listed(ORDER_LICENSES, [order.license])],
+    ["Tasks and notes", order.notes],
+    ["Ordered", [day(order.createdAt.toISOString()), order.placedBy].filter(Boolean).join(" by ")],
+  ];
+
+  return (
+    <main className="buyerPage">
+      <LiveRefresh />
+      <h1 className="buyerH2 buyerH2First">
+        {order.title} <span className="orderNumber">#{order.id}</span>
+      </h1>
+
+      {stage === "cancelled" ? (
+        <p className="buyerNotice">Cancelled.</p>
+      ) : (
+        <ol className="orderSteps" aria-label="Status">
+          {ORDER_STAGES.map((s, i) => (
+            <li key={s.id} className={i < reached ? "orderStepDone" : undefined} aria-current={i === reached ? "step" : undefined}>
+              {s.name}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {failed && (
+        <p className="buyerNotice" role="alert">
+          The payment page did not open. Try again, or tell your Butter contact.
+        </p>
+      )}
+
+      {/* The price, and the one decision the buyer makes. */}
+      {order.centsPerHour !== null && (
+        <>
+          <h2 className="buyerH2">Price</h2>
+          <table className="wbTable buyerList buyerFacts">
+            <tbody>
+              <tr>
+                <th scope="row">Per delivered hour</th>
+                <td>{money(order.centsPerHour, order.currency)}</td>
+              </tr>
+              <tr>
+                <th scope="row">{order.hours.toLocaleString("en-US")} hours</th>
+                <td>{money(costCents(order.hours, order.centsPerHour), order.currency)}</td>
+              </tr>
+              {order.quoteNote && (
+                <tr>
+                  <th scope="row">From Butter</th>
+                  <td>{order.quoteNote}</td>
+                </tr>
+              )}
+              {order.agreementUrl && (
+                <tr>
+                  <th scope="row">Agreement</th>
+                  <td>
+                    <a href={order.agreementUrl} target="_blank" rel="noopener noreferrer" className="portalRowLink">
+                      Open
+                    </a>
+                  </td>
+                </tr>
+              )}
+              {order.acceptedAt && (
+                <tr>
+                  <th scope="row">Accepted</th>
+                  <td>{day(order.acceptedAt.toISOString())}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </>
+      )}
+      {order.status === "quoted" &&
+        (manages ? (
+          <>
+            <p className="orderConsequence">
+              Accept to order {order.hours.toLocaleString("en-US")} hours at this price. You pay for hours as they are delivered.
+            </p>
+            <div className="orderActions">
+              <form action={acceptOrderAction}>
+                <input type="hidden" name="id" value={order.id} />
+                <button type="submit" className="buyerBtn">
+                  Accept
+                </button>
+              </form>
+              <form action={cancelOrderAction}>
+                <input type="hidden" name="id" value={order.id} />
+                <button type="submit" className="formLinkBtn">
+                  Cancel order
+                </button>
+              </form>
+            </div>
+          </>
+        ) : (
+          <p className="wbEmpty">An owner or admin accepts the price.</p>
+        ))}
+      {order.status === "requested" && manages && (
+        <form action={cancelOrderAction} className="buyerPanelAction orderCancel">
+          <input type="hidden" name="id" value={order.id} />
+          <button type="submit" className="formLinkBtn">
+            Cancel order
+          </button>
+        </form>
+      )}
+
+      {underway && (
+        <>
+          <h2 className="buyerH2">Delivery</h2>
+          <dl className="orderStats">
+            <div>
+              <dt>Ordered</dt>
+              <dd>{order.hours.toLocaleString("en-US")} h</dd>
+            </div>
+            <div>
+              <dt>Recorded</dt>
+              <dd>{hoursOf(progress.recordedSeconds)} h</dd>
+            </div>
+            <div>
+              <dt>Ready to send</dt>
+              <dd>{hoursOf(progress.stagedSeconds)} h</dd>
+            </div>
+            <div>
+              <dt>Delivered</dt>
+              <dd>{delivered} h</dd>
+            </div>
+          </dl>
+          <div className="orderBar" role="progressbar" aria-label="Delivered" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}>
+            <span style={{ width: `${share}%` }} />
+          </div>
+
+          <table className="wbTable buyerList buyerFacts">
+            <tbody>
+              <tr>
+                <th scope="row">Destination</th>
+                <td>
+                  {destination ? (
+                    <span className="wbMono">
+                      {destination.settings.kind === "s3"
+                        ? [destination.settings.bucket, destination.settings.prefix].filter(Boolean).join("/")
+                        : `${destination.settings.account}/${destination.settings.container}`}
+                    </span>
+                  ) : (
+                    "No delivery destination saved."
+                  )}{" "}
+                  <Link href="/delivery" className="portalRowLink">
+                    {destination ? "Change" : "Set up"}
+                  </Link>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {days.length > 0 && (
+            <table className="wbTable buyerList">
+              <thead>
+                <tr>
+                  <th scope="col">Delivered</th>
+                  <th scope="col" className="buyerHours">Recordings</th>
+                  <th scope="col" className="buyerHours">Hours</th>
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((d) => (
+                  <tr key={d.day}>
+                    <td>{day(d.day)}</td>
+                    <td className="wbNum buyerHours">{d.recordings}</td>
+                    <td className="wbNum buyerHours">{hoursOf(d.seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+
+      {payments.length > 0 && (
+        <>
+          <h2 className="buyerH2">Payment</h2>
+          <table className="wbTable buyerList">
+            <thead>
+              <tr>
+                <th scope="col">For</th>
+                <th scope="col">Asked</th>
+                <th scope="col" className="buyerHours">Amount</th>
+                <th scope="col" />
+              </tr>
+            </thead>
+            <tbody>
+              {payments.map((p) => (
+                <tr key={p.id}>
+                  <td>{p.description}</td>
+                  <td>{day(p.createdAt.toISOString())}</td>
+                  <td className="wbNum buyerHours">{money(p.amountCents, p.currency)}</td>
+                  {p.status === "paid" ? (
+                    <td>
+                      {p.receiptUrl ? (
+                        <a href={p.receiptUrl} target="_blank" rel="noopener noreferrer" className="portalRowLink">
+                          Receipt
+                        </a>
+                      ) : (
+                        "Paid"
+                      )}
+                    </td>
+                  ) : (
+                    <td className="buyerRowAction">
+                      {canPay && (
+                        <form action={payAction}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <input type="hidden" name="back" value={`/orders/${order.id}`} />
+                          <button type="submit" className="formLinkBtn">
+                            Pay
+                          </button>
+                        </form>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!canPay && payments.some((p) => p.status === "due") && (
+            <p className="wbEmpty">Payment can&apos;t be taken right now. Tell your Butter contact.</p>
+          )}
+        </>
+      )}
+
+      <h2 className="buyerH2">Order</h2>
+      <table className="wbTable buyerList buyerFacts">
+        <tbody>
+          {facts
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td className={label === "Tasks and notes" ? "orderNotes" : undefined}>{value}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </main>
+  );
+}

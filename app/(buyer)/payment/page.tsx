@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { payAction } from "../../actions/payment";
 import { requireBuyer } from "../../../lib/buyer-portal";
 import { notFound } from "next/navigation";
@@ -58,7 +59,14 @@ export default async function PaymentPage({
                 <tbody>
                   {due.map((p) => (
                     <tr key={p.id}>
-                      <td>{p.description}</td>
+                      <td>
+                        {p.description}
+                        {p.orderId !== null && (
+                          <div className="portalRowMeta">
+                            <Link href={`/orders/${p.orderId}`}>Order #{p.orderId}</Link>
+                          </div>
+                        )}
+                      </td>
                       <td>{day(p.createdAt.toISOString())}</td>
                       <td className="wbNum buyerHours">{money(p.amountCents, p.currency)}</td>
                       <td className="buyerRowAction">
@@ -94,7 +102,14 @@ export default async function PaymentPage({
                 <tbody>
                   {paid.map((p) => (
                     <tr key={p.id}>
-                      <td>{p.description}</td>
+                      <td>
+                        {p.description}
+                        {p.orderId !== null && (
+                          <div className="portalRowMeta">
+                            <Link href={`/orders/${p.orderId}`}>Order #{p.orderId}</Link>
+                          </div>
+                        )}
+                      </td>
                       <td>{day(p.paidAt?.toISOString() ?? null)}</td>
                       <td className="wbNum buyerHours">{money(p.amountCents, p.currency)}</td>
                       <td>
