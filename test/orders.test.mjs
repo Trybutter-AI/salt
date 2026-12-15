@@ -309,19 +309,19 @@ test("the book lists committed bids and open asks without names, less the hours 
   assert.deepEqual(book.asks, [
     {
       id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80,
-      centsPerHour: 600, mine: false, recorded: false, timeframe: "Within a week", party: partyCode("seller", 41),
+      centsPerHour: 600, mine: false, recorded: false, timeframe: "< 1 wk", party: partyCode("seller", 41),
     },
   ]);
   /* Who posted a line is a code and no more; a bid's time frame is what its deadline allows. */
   assert.match(book.asks[0].party, /^Seller [0-9A-F]{4}$/);
   assert.deepEqual(ours.map((b) => [b.party, b.timeframe]), [
-    [partyCode("buyer", rival), "No deadline"],
-    [partyCode("buyer", buyer), "No deadline"],
+    [partyCode("buyer", rival), "Any"],
+    [partyCode("buyer", buyer), "Any"],
   ]);
   assert.notEqual(partyCode("buyer", rival), partyCode("buyer", buyer));
   assert.deepEqual(
     ["2026-12-15", "2026-12-25", "2027-01-20", "2027-06-01", null].map((due) => timeframeOf(due, "2026-12-15")),
-    ["As soon as possible", "Within a week", "Within a month", "Over the next few months", "No deadline"],
+    ["ASAP", "< 1 wk", "< 1 mo", "< 3 mo", "Any"],
   );
 
   /* The service matched 50 hours of the ask to our bid; the invite is unanswered. */

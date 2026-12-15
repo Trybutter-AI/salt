@@ -9712,31 +9712,119 @@ body[data-wb-rail="collapsed"] .workbench {
   opacity: 0.65;
 }
 
-/* The market's book: bids on the left, asks on the right of one rule, and a
-   row that opens underneath. */
+/* The market's book, laid out the way the Assets list is: two equal halves
+   that run to the edges of the pane, bids left and asks right of one rule,
+   one line a row, and a line that opens underneath. */
 .marketBook {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 2.5rem;
-  align-items: start;
+  flex: 1;
+}
+.marketBook > :last-child {
+  border-left: var(--hairline) solid var(--line-soft);
+}
+.marketTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.marketTable th {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  text-align: left;
+  font-weight: 700;
+  color: color-mix(in srgb, currentColor 55%, transparent);
+  padding: 0.6rem 0.45rem;
+  border-bottom: var(--hairline) solid var(--line-soft);
+  white-space: nowrap;
+}
+.marketTable td {
+  padding: 0.5rem 0.45rem;
+  border-bottom: var(--hairline) solid var(--line-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.marketTable th:first-child,
+.marketTable td:first-child {
+  padding-left: 1.25rem;
+}
+.marketBook > :first-child th:first-child,
+.marketBook > :first-child td:first-child {
+  padding-left: var(--wb-gutter, 1.25rem);
+}
+.marketBook > :last-child th:last-child,
+.marketBook > :last-child td:last-child {
+  padding-right: var(--wb-gutter, 1.25rem);
+}
+.marketTable th:last-child,
+.marketTable td:last-child {
+  padding-right: 1.25rem;
+}
+.marketTable th:nth-child(1) {
+  width: 18%;
+}
+.marketTable th:nth-child(2) {
+  width: 8%;
+}
+.marketTable th:nth-child(3) {
+  width: 26%;
+}
+.marketTable th:nth-child(4),
+.marketTable th:nth-child(5) {
+  width: 17%;
+}
+.marketTable th:nth-child(6) {
+  width: 14%;
+}
+/* Each side gives its outer column the room the page gutter takes. */
+.marketBook > :last-child th:nth-child(1) {
+  width: 13%;
+}
+.marketBook > :last-child th:nth-child(3) {
+  width: 25%;
+}
+.marketBook > :last-child th:nth-child(4) {
+  width: 19%;
+}
+.marketBook > :last-child th:nth-child(6) {
+  width: 18%;
+}
+.marketPrice {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .marketRow {
   cursor: pointer;
 }
 .marketRow:hover td,
 .marketRow[aria-expanded="true"] td {
-  background: rgba(250, 224, 156, 0.35);
+  background: var(--butter-yellow-soft);
 }
-.marketDetail td {
-  vertical-align: top;
-  padding-top: 0.75rem;
-  padding-bottom: 1rem;
+.marketRow:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.marketTable .marketDetail td {
+  white-space: normal;
+  background: var(--line-faint);
+}
+.marketDetailRow {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
 }
 .marketFacts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
-  margin: 0 0 0.6rem;
+  display: flex;
+  gap: 1.5rem;
+  margin: 0;
+}
+.marketFacts div {
+  display: flex;
+  gap: 0.5rem;
 }
 .marketFacts dt {
   opacity: 0.6;
@@ -9744,32 +9832,32 @@ body[data-wb-rail="collapsed"] .workbench {
 .marketFacts dd {
   margin: 0;
 }
-.marketSide {
-  table-layout: fixed;
-  width: 100%;
-}
-.marketSide th:nth-child(1) {
-  width: 17%;
-}
-.marketSide th:nth-child(2) {
-  width: 11%;
-}
-.marketSide th:nth-child(3),
-.marketSide th:nth-child(4),
-.marketSide th:nth-child(5),
-.marketSide th:nth-child(6) {
-  width: 18%;
-}
-.marketSide td {
-  overflow-wrap: anywhere;
-  vertical-align: top;
+.marketDetailRow > :last-child:not(.marketFacts) {
+  margin-left: auto;
 }
 .marketMine {
   display: inline-block;
-  margin-left: 0.5rem;
-  padding: 1px 6px;
-  border: 1px solid currentColor;
+  margin-right: 0.5rem;
+  padding: 0 0.35rem;
+  border: var(--hairline) solid currentColor;
   border-radius: 3px;
-  font-size: 0.75em;
-  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.marketEmpty td {
+  opacity: 0.6;
+}
+.buyerPage:has(> .marketBook) {
+  max-width: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.buyerPage > .marketTop {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border-bottom: var(--hairline, 1px) solid var(--line-soft, rgba(36, 36, 121, 0.18));
 }

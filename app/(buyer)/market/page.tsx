@@ -22,7 +22,7 @@ export default async function MarketPage() {
       <h1 className="wbSrOnly">Market</h1>
       <LiveRefresh seconds={60} />
       {buyer.buyerId !== null && (
-        <p className="buyerPanelTop">
+        <p className="marketTop">
           <Link href="/orders/new" className="buyerBtn">
             New order
           </Link>
