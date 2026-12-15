@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "./db";
 import { readDeliveries, readProgress } from "./order-progress.mjs";
-import { matchedHours, readBook } from "./market.mjs";
+import { deliveredPrice, matchedHours, matchedPrice, readBook } from "./market.mjs";
 import { costCents, hoursOf, unbilledHours, type OrderInput } from "./order-terms.mjs";
 
 /**
@@ -159,6 +159,12 @@ export async function orderMatched(orderIds: number[]): Promise<Map<number, numb
   return matchedHours(sql, orderIds);
 }
 
+/** What an order's matched hours cost per hour, on average, by order. */
+export async function orderMatchedPrice(orderIds: number[]): Promise<Map<number, number>> {
+  if (!sql || orderIds.length === 0) return new Map();
+  return matchedPrice(sql, orderIds);
+}
+
 /** The market's open book, without names. */
 export async function marketBook(buyerId: number | null) {
   if (!sql) return { bids: [], asks: [] };
@@ -310,7 +316,11 @@ export async function billOrder(input: { order: unknown; hours?: unknown; amount
       });
       if (hours <= 0) throw new OrderError("Every delivered hour on that order has been billed.");
     }
-    amountCents = costCents(hours, order.centsPerHour!);
+    /* Delivered hours are billed at what their match settled on, the ask and
+       Butter's fee, which may be under the order's bid. A typed number of
+       hours has no footage to price it by and is at the order's own price. */
+    const rate = input.hours === undefined ? await deliveredPrice(db(), id, order.centsPerHour!) : order.centsPerHour!;
+    amountCents = costCents(hours, rate);
     if (amountCents <= 0) throw new OrderError("That comes to nothing.");
   }
 

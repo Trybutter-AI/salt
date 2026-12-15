@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 import { after, test } from "node:test";
 import postgres from "postgres";
 import { readDeliveries, readProgress } from "../lib/order-progress.mjs";
-import { matchedHours, readBook } from "../lib/market.mjs";
+import { deliveredPrice, matchedHours, matchedPrice, readBook, readFee, withFee } from "../lib/market.mjs";
 import { costCents, hoursOf, orderStage, readOrderForm, unbilledHours } from "../lib/order-terms.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -148,6 +148,24 @@ test("counts what was recorded, staged and delivered under the work linked to an
 
   assert.deepEqual(await readDeliveries(sql, mine), [{ day: "2026-12-10", recordings: 2, seconds: 10800 }]);
   assert.deepEqual(await readDeliveries(sql, unlinked), []);
+
+  /* Billing price. Linked by hand, the footage is at the order's own price. */
+  assert.equal(await deliveredPrice(sql, mine, 1200), 1200);
+  assert.equal(await deliveredPrice(sql, unlinked, 1200), 1200, "nothing delivered");
+  /* Matched on the market, each workspace's hours are at its ask and the fee:
+     three hours at $9.00 and one at $6.00 come to $8.25 an hour. */
+  const second = await contract(org, buyer);
+  await sql`INSERT INTO buyer_order_work (order_id, contract_id) VALUES (${mine}, ${second})`;
+  await recording(org, second, 3600, "delivered");
+  for (const [work, ask, pays] of [[top, 750, 900], [second, 500, 600]]) {
+    const [{ id: invite }] = await sql`INSERT INTO sow_invites (org_id, buyer_order_id, contract_id, status) VALUES (${org}, ${mine}, ${work}, 'accepted') RETURNING id`;
+    await sql`
+      INSERT INTO market_matches (order_id, ask_id, invite_id, hours, bid_cents_per_hour, ask_cents_per_hour, buyer_cents_per_hour)
+      VALUES (${mine}, 1, ${invite}, 5, 1200, ${ask}, ${pays})
+    `;
+  }
+  assert.equal(await deliveredPrice(sql, mine, 1200), 825);
+  assert.deepEqual([...(await matchedPrice(sql, [mine]))], [[mine, 750]]);
 });
 
 test("the book lists committed bids and open asks without names, less the hours matched", async () => {
@@ -180,6 +198,11 @@ test("the book lists committed bids and open asks without names, less the hours 
     VALUES (41, ${["food"]}, 'africa', ${["head"]}, 80, 300, 'closed')
   `;
 
+  /* A buyer sees each ask with Butter's fee on top: 20%, and never under $1.00 an hour. */
+  const fee = await readFee(sql);
+  assert.deepEqual(fee, { bps: 2000, minCents: 100 });
+  assert.deepEqual([300, 500, 1000].map((ask) => withFee(ask, fee)), [400, 600, 1200]);
+
   let book = await readBook(sql, Number(buyer));
   const ours = book.bids.filter((b) => [mine, theirs, waiting].includes(b.id));
   assert.deepEqual(ours.map((b) => [b.id, b.centsPerHour, b.hours, b.mine]), [
@@ -187,7 +210,7 @@ test("the book lists committed bids and open asks without names, less the hours 
     [mine, 900, 120, true],
   ]);
   assert.deepEqual(book.asks, [
-    { id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80, centsPerHour: 500, mine: false, recorded: false },
+    { id: Number(ask), scenes: ["food", "retail"], otherScene: "", regions: ["africa"], rigs: ["head"], hours: 80, centsPerHour: 600, mine: false, recorded: false },
   ]);
 
   /* The service matched 50 hours of the ask to our bid; the invite is unanswered. */

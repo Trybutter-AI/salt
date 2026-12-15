@@ -18,7 +18,7 @@ import {
   listed,
   orderStage,
 } from "../../../../lib/order-terms.mjs";
-import { getOrder, orderDeliveries, orderMatched, orderProgress } from "../../../../lib/orders";
+import { getOrder, orderDeliveries, orderMatched, orderMatchedPrice, orderProgress } from "../../../../lib/orders";
 import { PAYMENT_OPEN, canTakePayment, listPayments, money, settleReturn } from "../../../../lib/payments";
 import { day } from "../../../../lib/format";
 
@@ -48,9 +48,10 @@ export default async function OrderPage({
   const order = await getOrder(buyer.buyerId, id);
   if (!order) notFound();
 
-  const [progressById, matchedById, days, destination, payments] = await Promise.all([
+  const [progressById, matchedById, matchedPriceById, days, destination, payments] = await Promise.all([
     orderProgress([id]),
     orderMatched([id]),
+    orderMatchedPrice([id]),
     orderDeliveries(id),
     getDelivery(buyer.buyerId),
     PAYMENT_OPEN ? listPayments(buyer.buyerId).then((all) => all.filter((p) => p.orderId === id)) : [],
@@ -58,6 +59,8 @@ export default async function OrderPage({
   const progress = progressById.get(id)!;
   /* Hours the market has paired with a workspace so far. */
   const matched = matchedById.get(id) ?? 0;
+  /* What those hours cost: each match is at its ask and Butter's fee, at or under the bid. */
+  const matchedCents = matchedPriceById.get(id);
   const stage = orderStage(order.status, progress);
   const reached = ORDER_STAGES.findIndex((s) => s.id === stage);
   const manages = canManage(buyer.role);
@@ -110,7 +113,7 @@ export default async function OrderPage({
           <table className="wbTable buyerList buyerFacts">
             <tbody>
               <tr>
-                <th scope="row">Per delivered hour</th>
+                <th scope="row">Bid per delivered hour</th>
                 <td>{money(order.centsPerHour, order.currency)}</td>
               </tr>
               <tr>
@@ -138,6 +141,7 @@ export default async function OrderPage({
                   <th scope="row">Matched</th>
                   <td>
                     {matched.toLocaleString("en-US")} of {order.hours.toLocaleString("en-US")} hours
+                    {matchedCents !== undefined && ` at ${money(matchedCents, order.currency)}`}
                   </td>
                 </tr>
               )}
