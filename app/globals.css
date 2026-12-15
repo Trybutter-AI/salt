@@ -9735,6 +9735,8 @@ body[data-wb-rail="collapsed"] .workbench {
   padding: 0.6rem 0.45rem;
   border-bottom: var(--hairline) solid var(--line-soft);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .marketTable td {
   padding: 0.5rem 0.45rem;
@@ -9747,46 +9749,24 @@ body[data-wb-rail="collapsed"] .workbench {
 .marketTable td:first-child {
   padding-left: 1.25rem;
 }
-.marketBook > :first-child th:first-child,
-.marketBook > :first-child td:first-child {
-  padding-left: var(--wb-gutter, 1.25rem);
-}
-.marketBook > :last-child th:last-child,
-.marketBook > :last-child td:last-child {
-  padding-right: var(--wb-gutter, 1.25rem);
-}
 .marketTable th:last-child,
 .marketTable td:last-child {
   padding-right: 1.25rem;
 }
+/* Price, hours and time are as wide as what they hold; region and rig take
+   a share and scenes takes the rest. */
 .marketTable th:nth-child(1) {
-  width: 18%;
+  width: 4.9rem;
 }
 .marketTable th:nth-child(2) {
-  width: 8%;
-}
-.marketTable th:nth-child(3) {
-  width: 26%;
+  width: 3.6rem;
 }
 .marketTable th:nth-child(4),
 .marketTable th:nth-child(5) {
-  width: 17%;
+  width: 15%;
 }
 .marketTable th:nth-child(6) {
-  width: 14%;
-}
-/* Each side gives its outer column the room the page gutter takes. */
-.marketBook > :last-child th:nth-child(1) {
-  width: 13%;
-}
-.marketBook > :last-child th:nth-child(3) {
-  width: 25%;
-}
-.marketBook > :last-child th:nth-child(4) {
-  width: 19%;
-}
-.marketBook > :last-child th:nth-child(6) {
-  width: 18%;
+  width: 4.5rem;
 }
 .marketPrice {
   font-weight: 700;
@@ -9829,6 +9809,26 @@ body[data-wb-rail="collapsed"] .workbench {
 .marketRowMine:hover td,
 .marketRowMine[aria-expanded="true"] td {
   background: var(--market-mine-on, #d3e1ff);
+}
+/* The table takes the page's gutter once a side has the room. */
+.marketBook > div {
+  container-type: inline-size;
+}
+@container (min-width: 520px) {
+  .marketBook > :first-child th:first-child,
+  .marketBook > :first-child td:first-child {
+    padding-left: var(--wb-gutter, 1.25rem);
+  }
+  .marketBook > :first-child th:first-child {
+    width: calc(3.65rem + var(--wb-gutter, 1.25rem));
+  }
+  .marketBook > :last-child th:last-child,
+  .marketBook > :last-child td:last-child {
+    padding-right: var(--wb-gutter, 1.25rem);
+  }
+  .marketBook > :last-child th:last-child {
+    width: calc(3.25rem + var(--wb-gutter, 1.25rem));
+  }
 }
 .marketEmpty td {
   opacity: 0.6;
