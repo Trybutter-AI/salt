@@ -54,7 +54,8 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     let open: OpenOrder | null = null;
     try {
       const kept = JSON.parse(sessionStorage.getItem(ORDER_STORE) ?? "null");
-      if (canOrder && kept && ORDER_STEPS.some((s) => s.id === kept.step)) open = { step: kept.step, draft: cleanDraft(kept.draft) };
+      /* A step this version no longer has starts over at the first card, with the picks kept. */
+      if (canOrder && kept) open = { step: ORDER_STEPS.some((s) => s.id === kept.step) ? kept.step : "scenes", draft: cleanDraft(kept.draft) };
     } catch {
       /* No order kept. */
     }

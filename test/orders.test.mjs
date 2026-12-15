@@ -21,6 +21,7 @@ import {
   costCents,
   draftFields,
   emptyDraft,
+  monthsFrom,
   hoursOf,
   orderStage,
   readOrderForm,
@@ -83,7 +84,7 @@ test("rights can be exclusive only, or non-exclusive as well, and the order is f
 test("the cards take an order one step at a time, each holding back only its own answer", () => {
   const today = "2026-12-14";
   const draft = emptyDraft();
-  assert.deepEqual(ORDER_STEPS.map((s) => s.id), ["scenes", "regions", "rigs", "licenses", "amount", "review"]);
+  assert.deepEqual(ORDER_STEPS.map((s) => s.id), ["scenes", "regions", "rigs", "licenses", "hours", "due", "notes", "review"]);
 
   assert.equal(stepError("scenes", draft, today), "Pick a scene, or name one.");
   draft.otherScene = "Bakeries";
@@ -102,8 +103,20 @@ test("the cards take an order one step at a time, each holding back only its own
 
   assert.equal(stepError("licenses", draft, today), "Pick the rights.");
   draft.licenses = ["exclusive"];
-  assert.equal(stepError("amount", draft, today), "Enter how many hours.");
+  assert.equal(stepError("hours", draft, today), "Enter how many hours.");
   draft.hours = "40";
+  assert.equal(stepAnswer("hours", draft), "40 hours");
+
+  /* No deadline and no notes are answers too. */
+  assert.equal(stepAnswer("due", draft), "No deadline");
+  draft.dueOn = today;
+  assert.equal(stepError("due", draft, today), "Pick a later day.");
+  draft.dueOn = monthsFrom(today, 3);
+  assert.equal(draft.dueOn, "2027-03-14");
+  assert.equal(monthsFrom("2026-11-30", 3), "2027-02-28");
+  assert.equal(stepError("due", draft, today), "");
+  assert.equal(stepAnswer("due", draft), "By 14 Mar 2027");
+  assert.equal(stepAnswer("notes", draft), "None");
   assert.equal(stepError("review", draft, today), "");
 
   const read = readOrderForm(draftFields(draft), today);

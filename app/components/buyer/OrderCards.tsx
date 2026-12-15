@@ -2,12 +2,16 @@
 
 import TaskPixelScene from "../TaskPixelScene";
 import {
+  ORDER_DEADLINES,
+  ORDER_HOURS,
   ORDER_REGIONS,
   ORDER_RIGHTS,
   ORDER_RIGS,
   ORDER_SCENES,
   ORDER_STEPS,
+  dayName,
   listed,
+  monthsFrom,
   rightsAsked,
   type OrderDraft,
 } from "../../../lib/order-terms.mjs";
@@ -84,13 +88,34 @@ export default function OrderCards({
       </label>
     ));
 
+  /* One answer out of several: a card that sets the field, and is picked while the field says so. */
+  const choice = (field: "hours" | "dueOn", value: string, name: string) => (
+    <label key={name} className="orderCard">
+      <input type="radio" name={field} className="wbSrOnly" checked={draft[field] === value} onChange={() => onChange({ ...draft, [field]: value })} />
+      <span className="orderCardName">{name}</span>
+    </label>
+  );
+
+  /* A card that is typed in. No box: a blinking cursor says so. The blank placeholder lets the styles tell when it is empty. */
+  const typed = (name: string, field: React.ReactNode, filled: boolean, wide = false) => (
+    <label className={wide ? "orderCard orderCardText orderCardWide" : "orderCard orderCardText"} data-filled={filled ? "" : undefined}>
+      <span className="orderCardName">{name}</span>
+      <span className="orderCardType">{field}</span>
+    </label>
+  );
+
+  const today = new Date().toISOString().slice(0, 10);
+  const deadlines = ORDER_DEADLINES.map((d) => ({ name: d.name, day: monthsFrom(today, d.months) }));
+  const ownHours = !ORDER_HOURS.includes(draft.hours);
+  const ownDay = draft.dueOn !== "" && !deadlines.some((d) => d.day === draft.dueOn);
+
   const facts: [string, string][] = [
     ["Scenes", listed(ORDER_SCENES, draft.scenes, draft.otherScene)],
     ["Where", listed(ORDER_REGIONS, draft.regions) || "Anywhere"],
     ["Hardware rig", [listed(ORDER_RIGS, draft.rigs), draft.rigs.includes("own") ? draft.rigNote.trim() : ""].filter(Boolean).join(". ")],
     ["Rights", rightsAsked(draft.licenses)],
     ["Hours", draft.hours],
-    ["Needed by", draft.dueOn || "No date"],
+    ["Needed by", draft.dueOn ? dayName(draft.dueOn) : "No deadline"],
     ["Tasks and notes", draft.notes.trim()],
   ];
 
@@ -115,44 +140,58 @@ export default function OrderCards({
         {step.id === "scenes" && (
           <div className="orderCards orderCardsArt">
             {cards("scenes", ORDER_SCENES, true)}
-            <label className="orderCard orderCardText" data-filled={draft.otherScene.trim() ? "" : undefined}>
-              <span className="orderCardName">Something else</span>
-              <input type="text" value={draft.otherScene} onChange={type("otherScene")} maxLength={160} className="formInput" aria-label="Something else" autoComplete="off" />
-            </label>
+            {typed(
+              "Something else",
+              <input type="text" value={draft.otherScene} onChange={type("otherScene")} maxLength={160} placeholder=" " aria-label="Something else" autoComplete="off" />,
+              Boolean(draft.otherScene.trim())
+            )}
           </div>
         )}
 
         {step.id === "regions" && <div className="orderCards">{cards("regions", ORDER_REGIONS)}</div>}
 
         {step.id === "rigs" && (
-          <>
-            <div className="orderCards">{cards("rigs", ORDER_RIGS)}</div>
-            {draft.rigs.includes("own") && (
-              <label className="formField orderFlowField">
-                <span className="formLabel">Your rig</span>
-                <input type="text" value={draft.rigNote} onChange={type("rigNote")} maxLength={400} className="formInput" autoComplete="off" />
-                <span className="formHint">The model, and whether you ship it.</span>
-              </label>
-            )}
-          </>
+          <div className="orderCards">
+            {cards("rigs", ORDER_RIGS)}
+            {/* Their own rig is described on a card of its own, which comes up once it is picked. */}
+            {draft.rigs.includes("own") &&
+              typed(
+                "The model, and whether you ship it",
+                <input type="text" value={draft.rigNote} onChange={type("rigNote")} maxLength={400} placeholder=" " aria-label="Your rig" autoComplete="off" autoFocus />,
+                Boolean(draft.rigNote.trim())
+              )}
+          </div>
         )}
 
         {step.id === "licenses" && <div className="orderCards">{cards("licenses", ORDER_RIGHTS)}</div>}
 
-        {step.id === "amount" && (
-          <div className="orderFlowFields">
-            <label className="formField">
-              <span className="formLabel">Hours</span>
-              <input type="number" min="1" step="0.1" inputMode="decimal" value={draft.hours} onChange={type("hours")} className="formInput" />
-            </label>
-            <label className="formField">
-              <span className="formLabel">Needed by</span>
-              <input type="date" value={draft.dueOn} onChange={type("dueOn")} className="formInput" />
-            </label>
-            <label className="formField orderFlowWide">
-              <span className="formLabel">Tasks and notes</span>
-              <textarea rows={3} value={draft.notes} onChange={type("notes")} maxLength={4000} className="formInput formTextarea" />
-            </label>
+        {step.id === "hours" && (
+          <div className="orderCards">
+            {ORDER_HOURS.map((h) => choice("hours", h, Number(h).toLocaleString("en-US")))}
+            {typed(
+              "Another amount",
+              <input type="number" min="1" step="0.1" inputMode="decimal" value={ownHours ? draft.hours : ""} onChange={type("hours")} placeholder=" " aria-label="Another amount" />,
+              ownHours && draft.hours !== ""
+            )}
+          </div>
+        )}
+
+        {step.id === "due" && (
+          <div className="orderCards">
+            {choice("dueOn", "", "No deadline")}
+            {deadlines.map((d) => choice("dueOn", d.day, d.name))}
+            {typed("Another day", <input type="date" min={today} value={ownDay ? draft.dueOn : ""} onChange={type("dueOn")} aria-label="Another day" />, ownDay)}
+          </div>
+        )}
+
+        {step.id === "notes" && (
+          <div className="orderCards">
+            {typed(
+              "Tasks and notes",
+              <textarea rows={3} value={draft.notes} onChange={type("notes")} maxLength={4000} placeholder=" " aria-label="Tasks and notes" autoFocus />,
+              Boolean(draft.notes.trim()),
+              true
+            )}
           </div>
         )}
 

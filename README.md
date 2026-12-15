@@ -168,14 +168,19 @@ step at a time (`ORDER_STEPS` in `lib/order-terms.mjs`, drawn by
 `OrderCards`):
 
 1. Scenes: a card for each kind of workplace, each with its own animation,
-   and a box for one the list does not have. Any number can be picked.
+   and a card to type one the list does not have. Any number can be picked.
 2. Where: broad regions, any number, none meaning anywhere. No countries.
 3. Hardware rig: the rigs Butter fields (UMI, Stereo, Stereo with SLAM) or
-   the buyer's own, which they then describe.
+   the buyer's own, which brings up a card to describe it.
 4. Rights: Exclusive, Non-exclusive, or both. Exclusive alone is exclusive
    only. `licenses` keeps what was picked; `license` is the one type the
    order is filed under, the looser of them.
-5. Hours, a needed-by date, and tasks or notes.
+5. Hours: a few amounts as cards, or another typed.
+6. Needed by: no deadline, one, three or six months, or another day.
+7. Tasks and notes, which can be left empty.
+
+Nothing on a card is a boxed form field: a card that takes typing shows a
+blinking cursor instead.
 
 The last card reads the order back, and **Send** places it. Each answer is
 said in the chat as the buyer's turn, and the chat box stays open for
