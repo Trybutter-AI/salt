@@ -294,10 +294,10 @@ test("the book lists committed bids and open asks without names, less the hours 
     VALUES (41, ${["food"]}, 'africa', ${["head"]}, 80, 300, 'closed')
   `;
 
-  /* A buyer sees each ask with Butter's fee on top: 20%, and never under $1.00 an hour. */
+  /* A buyer sees each ask with Butter's 20% on top. */
   const fee = await readFee(sql);
-  assert.deepEqual(fee, { bps: 2000, minCents: 100 });
-  assert.deepEqual([300, 500, 1000].map((ask) => withFee(ask, fee)), [400, 600, 1200]);
+  assert.deepEqual(fee, { bps: 2000, minCents: 0 });
+  assert.deepEqual([300, 500, 1000].map((ask) => withFee(ask, fee)), [360, 600, 1200]);
 
   let book = await readBook(sql, Number(buyer));
   const ours = book.bids.filter((b) => [mine, theirs, waiting].includes(b.id));

@@ -208,9 +208,8 @@ listing license and only to an order for a non-exclusive license. The Butter Mar
 (`butter-market`) pairs an ask with a bid that covers it and sends the
 workspace a SOW invite; when the workspace accepts, the work is linked to the
 order by itself. A trade is at the ask: the workspace is paid what it asked, and the buyer
-pays the ask with Butter's fee on top (a share of the ask with a floor per
-hour, read from the seller app's `market_settings`; 20% and US$1.00 to
-start). Asks on the book are shown with the fee added, which is the price a
+pays the ask with Butter's fee on top (20% of the ask, read from the seller
+app's `market_settings`). Asks on the book are shown with the fee added, which is the price a
 bid has to reach, and a buyer may pay less than it bid. `bill` prices
 delivered hours at what each match settled on. An order's page shows how many
 of its hours are matched and at what price. An

@@ -240,7 +240,7 @@ CREATE TABLE IF NOT EXISTS sow_invites (
 );
 CREATE TABLE IF NOT EXISTS market_settings (
   fee_bps INTEGER NOT NULL DEFAULT 2000,
-  min_fee_cents_per_hour INTEGER NOT NULL DEFAULT 100
+  min_fee_cents_per_hour INTEGER NOT NULL DEFAULT 0
 );
 INSERT INTO market_settings DEFAULT VALUES;
 CREATE TABLE IF NOT EXISTS market_asks (
