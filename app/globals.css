@@ -9784,26 +9784,27 @@ body[data-wb-rail="collapsed"] .workbench {
 .marketTable td:last-child {
   padding-right: var(--market-gutter);
 }
-/* Side, price, hours and time are as wide as what they hold; region and rig
-   take a share and scenes takes the rest. */
+/* Side, price, hours and time are as wide as what they hold (the least that
+   keeps a line whole at narrow widths); region and rig take a share and
+   scenes takes the rest. */
 .marketTable .marketColSide {
-  width: 4.5rem;
+  width: calc(2.6rem + var(--market-gutter));
 }
 .marketTable .marketColPrice {
-  width: 7rem;
+  width: 4.9rem;
 }
 .marketTable .marketColHours {
-  width: 5rem;
+  width: 3.6rem;
 }
 .marketTable .marketColShare {
-  width: 18%;
+  width: 15%;
 }
 .marketTable .marketColTime {
-  width: 8rem;
+  width: calc(6.2rem + var(--market-gutter));
 }
 /* After Side, the price no longer starts the row. */
 .marketTable .marketColSide + .marketColPrice {
-  width: 6rem;
+  width: 4.9rem;
 }
 .marketPrice {
   font-weight: 700;
@@ -9861,7 +9862,7 @@ body[data-wb-rail="collapsed"] .workbench {
 }
 @media (max-width: 720px) {
   .marketTable .marketColSide {
-    width: 3rem;
+    width: calc(2.2rem + var(--market-gutter));
   }
   .marketTable .marketColPrice,
   .marketTable .marketColSide + .marketColPrice {
@@ -9874,7 +9875,7 @@ body[data-wb-rail="collapsed"] .workbench {
     width: 19%;
   }
   .marketTable .marketColTime {
-    width: 5.5rem;
+    width: calc(5.8rem + var(--market-gutter));
   }
 }
 /* Hours delivered against an order: a short bar, then the figures. */
