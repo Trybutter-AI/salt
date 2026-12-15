@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 /**
  * The market, without names, one list at a time. Off the shelf: asks and
  * bids for footage already recorded. In the wild: the open orders buyers
- * have put a price on for footage recorded for them. New order starts an
- * order of the kind on show.
+ * have put a price on for footage recorded for them. New orders start from
+ * Orders; this page only looks.
  */
 export default async function MarketPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
   const buyer = await requireBuyer("/market");
@@ -24,7 +24,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
       {/* The sidebar names the page; this is for screen readers. */}
       <h1 className="wbSrOnly">Market</h1>
       <LiveRefresh seconds={60} />
-      <OrderViews base="/market" view={view} canOrder={buyer.buyerId !== null} />
+      <OrderViews base="/market" view={view} />
       <MarketBook view={view} asks={book.asks.filter((ask) => ask.recorded)} bids={book.bids} today={new Date().toISOString().slice(0, 10)} />
     </main>
   );

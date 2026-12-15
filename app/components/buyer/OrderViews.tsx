@@ -12,9 +12,10 @@ const VIEWS: { id: OrderView; name: string; query: string }[] = [
 
 /**
  * The band at the top of Market and Orders: a switch between off the
- * shelf and in the wild, and New order, which starts an order of the kind on show.
+ * shelf and in the wild. Orders also has New order, which starts an order
+ * of the kind on show; Market only looks.
  */
-export default function OrderViews({ base, view, canOrder }: { base: "/market" | "/orders"; view: OrderView; canOrder: boolean }) {
+export default function OrderViews({ base, view, canOrder = false }: { base: "/market" | "/orders"; view: OrderView; canOrder?: boolean }) {
   return (
     <div className="orderViews">
       <nav className="orderViewsSwitch" aria-label="Kind">

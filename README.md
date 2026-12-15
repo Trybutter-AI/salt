@@ -209,7 +209,7 @@ bid, and the day the bid stands until), always non-exclusive, with no deadline
 or tasks. `/orders/new?kind=shelf` starts one.
 
 `/market` and `/orders` (Orders) open with the same switch, Off the shelf or In
-the wild, and New order starts an order of the kind on show.
+the wild. Only Orders has New order, which starts an order of the kind on show.
 
 Market shows the open book without names (`lib/market.mjs`). Off the shelf is
 two-sided: workspaces' asks for footage they have recorded above buyers' bids
