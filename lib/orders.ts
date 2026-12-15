@@ -153,25 +153,6 @@ export async function cancelOrder(buyerId: number, orderId: number): Promise<boo
   return rows.length > 0;
 }
 
-/**
- * Changes the bid on an order nothing has been matched to, and the day an
- * off the shelf order stands until. The same orders that can be cancelled.
- */
-export async function changeOrder(buyerId: number, orderId: number, change: { bidCents: number; expiresOn: string | null }): Promise<boolean> {
-  const taken = await matchedHours(db(), [orderId]);
-  const rows = await db()`
-    UPDATE buyer_orders
-    SET rate_cents_per_hour = ${change.bidCents},
-        expires_on = CASE WHEN kind = 'shelf' THEN ${change.expiresOn}::date ELSE expires_on END
-    WHERE id = ${orderId} AND buyer_id = ${buyerId}
-      AND (status IN ('requested', 'quoted')
-           OR (status = 'accepted' AND ${!taken.has(orderId)}
-               AND NOT EXISTS (SELECT 1 FROM buyer_order_work w WHERE w.order_id = buyer_orders.id)))
-    RETURNING id
-  `;
-  return rows.length > 0;
-}
-
 /** Hours of an order the market has matched to workspaces, by order. An order with none is absent. */
 export async function orderMatched(orderIds: number[]): Promise<Map<number, number>> {
   if (!sql || orderIds.length === 0) return new Map();

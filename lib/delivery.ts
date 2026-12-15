@@ -12,8 +12,11 @@ import { seal, secretKey } from "./secret-box.mjs";
  * before they are stored and never leave the server again: the page says they
  * are saved and when, and replacing them means typing them again.
  *
+ * An order can have a destination of its own (`buyer_order_delivery_endpoints`),
+ * kept the same way; without one its footage goes where the account's does.
+ *
  * Saving here does not start or change a delivery. Butter reads these with
- * `scripts/read-delivery.mjs` when it sets a delivery up.
+ * `scripts/read-delivery.mjs` when it sets a delivery up (`--order <id>` for an order's own).
  */
 
 export type DeliveryKind = "s3" | "azure_blob";
@@ -121,4 +124,54 @@ export async function saveDelivery(
 export async function removeDelivery(buyerId: number): Promise<void> {
   if (!sql) return;
   await sql`DELETE FROM buyer_delivery_endpoints WHERE buyer_id = ${buyerId}`;
+}
+
+/** One line that names a destination: "bucket/folder", or "account/container". */
+export function destinationName(settings: DeliverySettings): string {
+  return settings.kind === "s3" ? [settings.bucket, settings.prefix].filter(Boolean).join("/") : `${settings.account}/${settings.container}`;
+}
+
+/** The destination an order has of its own, or null when it uses the account's. The caller has checked the order is the account's. */
+export async function getOrderDelivery(orderId: number): Promise<SavedDelivery | null> {
+  if (!sql) return null;
+  const [row] = await sql<{ kind: DeliveryKind; settings: Record<string, string>; updatedAt: Date; updatedBy: string | null }[]>`
+    SELECT e.kind, e.settings, e.updated_at AS "updatedAt", i.email AS "updatedBy"
+    FROM buyer_order_delivery_endpoints e
+    LEFT JOIN buyer_members i ON i.id = e.updated_by
+    WHERE e.order_id = ${orderId}
+  `;
+  if (!row) return null;
+  return { settings: { ...row.settings, kind: row.kind } as DeliverySettings, updatedAt: row.updatedAt, updatedBy: row.updatedBy };
+}
+
+/** Gives one of the account's orders a destination of its own, replacing any it had. False when the order is not the account's. */
+export async function saveOrderDelivery(
+  buyerId: number,
+  orderId: number,
+  memberId: number,
+  settings: DeliverySettings,
+  secret: Record<string, string>
+): Promise<boolean> {
+  const key = secretKey(process.env);
+  if (!sql || !key) throw new Error("Delivery details cannot be saved: no database or no BUYER_SECRETS_KEY.");
+  const { kind, ...shown } = settings;
+  const rows = await sql`
+    INSERT INTO buyer_order_delivery_endpoints (order_id, kind, settings, secret_sealed, updated_by)
+    SELECT o.id, ${kind}, ${sql.json(shown)}, ${seal(secret, key)}, ${memberId}
+    FROM buyer_orders o WHERE o.id = ${orderId} AND o.buyer_id = ${buyerId}
+    ON CONFLICT (order_id) DO UPDATE SET
+      kind = EXCLUDED.kind, settings = EXCLUDED.settings, secret_sealed = EXCLUDED.secret_sealed,
+      updated_by = EXCLUDED.updated_by, updated_at = now()
+    RETURNING order_id
+  `;
+  return rows.length > 0;
+}
+
+/** Puts an order back on the account's destination. */
+export async function removeOrderDelivery(buyerId: number, orderId: number): Promise<void> {
+  if (!sql) return;
+  await sql`
+    DELETE FROM buyer_order_delivery_endpoints e USING buyer_orders o
+    WHERE e.order_id = o.id AND o.id = ${orderId} AND o.buyer_id = ${buyerId}
+  `;
 }

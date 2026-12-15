@@ -28,7 +28,6 @@ import {
   hoursOf,
   orderStage,
   orderStatusName,
-  readOrderChange,
   readOrderForm,
   rightsAsked,
   stepAnswer,
@@ -370,14 +369,6 @@ test("an off the shelf order is asked less, and is always non-exclusive with no 
   assert.equal(daysFrom("2026-12-28", 7), "2027-01-04");
   assert.equal(readOrderForm(form(asked), "2026-12-15").order.expiresOn, null);
   assert.equal(readOrderForm(form(asked), "2026-12-15").order.kind, "wild");
-});
-
-test("an open order's bid can be changed, and an off the shelf order's expiry with it", () => {
-  assert.deepEqual(readOrderChange(form({ bid: "US$9.50" }), "wild", "2026-12-15"), { ok: true, bidCents: 950, expiresOn: null });
-  assert.deepEqual(readOrderChange(form({ bid: "7", expiresOn: "2026-12-20" }), "shelf", "2026-12-15"), { ok: true, bidCents: 700, expiresOn: "2026-12-20" });
-  assert.equal(readOrderChange(form({ bid: "" }), "wild", "2026-12-15").error, "Enter your bid per hour.");
-  assert.equal(readOrderChange(form({ bid: "7" }), "shelf", "2026-12-15").error, "Pick when it expires.");
-  assert.equal(readOrderChange(form({ bid: "7", expiresOn: "2026-12-14" }), "shelf", "2026-12-15").error, "Pick today or a later day.");
 });
 
 test("says where an order stands on the Orders list", () => {

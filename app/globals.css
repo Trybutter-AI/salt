@@ -9877,26 +9877,6 @@ body[data-wb-rail="collapsed"] .workbench {
     width: 5.5rem;
   }
 }
-/* Changing an open order: its fields and Save in one row. */
-.orderChange {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1rem;
-  margin: 0 0 1.75rem;
-}
-.orderChange label {
-  display: grid;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-}
-.orderChange .formInput {
-  width: 11rem;
-}
-.orderChange p {
-  flex-basis: 100%;
-  margin: 0;
-}
 /* Hours delivered against an order: a short bar, then the figures. */
 .orderDelivered {
   display: flex;
@@ -9935,4 +9915,15 @@ body[data-wb-rail="collapsed"] .workbench {
 /* What was ordered follows the section above it with that section's gap. */
 .buyerPage .orderAsked {
   margin-top: 2.5rem;
+}
+/* The kind of order, said first and plainly beside its title. */
+.orderKind {
+  display: inline-block;
+  margin-right: 0.6rem;
+  padding: 0.15rem 0.55rem;
+  background: var(--blue);
+  color: var(--paper, #fff);
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  vertical-align: 0.1em;
 }

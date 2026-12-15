@@ -14,8 +14,9 @@ const KINDS: { value: DeliveryKind; label: string }[] = [
 /**
  * Where the data goes and the keys to write there. The place is filled in
  * from what was saved; the keys never are, so saving again means typing them.
+ * With `orderId` it sets that order's own destination, not the account's.
  */
-export default function DeliveryForm({ saved }: { saved: DeliverySettings | null }) {
+export default function DeliveryForm({ saved, orderId }: { saved: DeliverySettings | null; orderId?: number }) {
   const [state, save, pending] = useActionState(saveDeliveryAction, initialState);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -63,6 +64,7 @@ export default function DeliveryForm({ saved }: { saved: DeliverySettings | null
 
   return (
     <form ref={formRef} onSubmit={onSubmit} className="formGrid buyerForm" aria-label="Delivery details">
+      {orderId !== undefined && <input type="hidden" name="order" value={orderId} />}
       <label className="formField formFieldWide">
         <span className="formLabel">Destination</span>
         <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as DeliveryKind)} className="formInput formSelect">

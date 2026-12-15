@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import LiveRefresh from "../../../components/buyer/LiveRefresh";
-import OrderChangeForm from "../../../components/buyer/OrderChangeForm";
 import { acceptOrderAction, cancelOrderAction } from "../../../actions/orders";
 import { payAction } from "../../../actions/payment";
 import { requireBuyer } from "../../../../lib/buyer-portal";
 import { canManage } from "../../../../lib/buyer-roles.mjs";
-import { getDelivery } from "../../../../lib/delivery";
+import { destinationName, getDelivery, getOrderDelivery } from "../../../../lib/delivery";
 import {
   ORDER_REGIONS,
   ORDER_RIGS,
@@ -50,14 +49,17 @@ export default async function OrderPage({
   const order = await getOrder(buyer.buyerId, id);
   if (!order) notFound();
 
-  const [progressById, matchedById, matchedPriceById, days, destination, payments] = await Promise.all([
+  const [progressById, matchedById, matchedPriceById, days, accountDestination, ownDestination, payments] = await Promise.all([
     orderProgress([id]),
     orderMatched([id]),
     orderMatchedPrice([id]),
     orderDeliveries(id),
     getDelivery(buyer.buyerId),
+    getOrderDelivery(id),
     PAYMENT_OPEN ? listPayments(buyer.buyerId).then((all) => all.filter((p) => p.orderId === id)) : [],
   ]);
+  /* Where this order is delivered: its own destination, or else the account's. */
+  const destination = ownDestination ?? accountDestination;
   const progress = progressById.get(id)!;
   /* Hours the market has paired with a workspace so far. */
   const matched = matchedById.get(id) ?? 0;
@@ -73,7 +75,6 @@ export default async function OrderPage({
   const canPay = canTakePayment();
 
   const facts: [string, string][] = [
-    ["Data", kindName(order.kind)],
     ["Scenes", listed(ORDER_SCENES, order.scenes, order.otherScene)],
     ["Where", where || "Anywhere"],
     ["Hardware rig", [listed(ORDER_RIGS, order.rigs), order.rigNote].filter(Boolean).join(". ")],
@@ -91,6 +92,7 @@ export default async function OrderPage({
       {/* The title, with the one thing that ends the order beside it. */}
       <header className="orderTop">
         <h1 className="buyerH2 buyerH2First">
+          <span className="orderKind">{kindName(order.kind)}</span>
           {order.title} <span className="orderNumber">#{order.id}</span>
         </h1>
         {(order.status === "requested" || (order.status === "accepted" && !progress.linked && matched === 0)) && manages && (
@@ -194,18 +196,6 @@ export default async function OrderPage({
         ) : (
           <p className="wbEmpty">An owner or admin accepts the price.</p>
         ))}
-      {/* While nothing is matched to it, the bid (and an off the shelf order's expiry) can still be changed. */}
-      {order.centsPerHour !== null && order.status !== "complete" && order.status !== "cancelled" && !progress.linked && matched === 0 && manages && (
-        <>
-          <h2 className="buyerH2">Change</h2>
-          <OrderChangeForm
-            id={order.id}
-            bid={(order.centsPerHour / 100).toFixed(2)}
-            expiresOn={order.kind === "shelf" ? (order.expiresOn ?? "") : null}
-            today={new Date().toISOString().slice(0, 10)}
-          />
-        </>
-      )}
       {underway && (
         <>
           <h2 className="buyerH2">Delivery</h2>
@@ -230,28 +220,6 @@ export default async function OrderPage({
           <div className="orderBar" role="progressbar" aria-label="Delivered" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}>
             <span style={{ width: `${share}%` }} />
           </div>
-
-          <table className="wbTable buyerList buyerFacts">
-            <tbody>
-              <tr>
-                <th scope="row">Destination</th>
-                <td>
-                  {destination ? (
-                    <span className="wbMono">
-                      {destination.settings.kind === "s3"
-                        ? [destination.settings.bucket, destination.settings.prefix].filter(Boolean).join("/")
-                        : `${destination.settings.account}/${destination.settings.container}`}
-                    </span>
-                  ) : (
-                    "No delivery destination saved."
-                  )}{" "}
-                  <Link href="/delivery" className="portalRowLink">
-                    {destination ? "Change" : "Set up"}
-                  </Link>
-                </td>
-              </tr>
-            </tbody>
-          </table>
 
           {days.length > 0 && (
             <table className="wbTable buyerList">
@@ -327,9 +295,25 @@ export default async function OrderPage({
         </>
       )}
 
-      {/* What was ordered. The page is the order, so the facts need no heading of their own. */}
+      {/* What was ordered, and where it is delivered: the order's own destination, or else the account's. */}
       <table className="wbTable buyerList buyerFacts orderAsked">
         <tbody>
+          <tr>
+            <th scope="row">Destination</th>
+            <td>
+              {destination ? (
+                <>
+                  <span className="wbMono">{destinationName(destination.settings)}</span>
+                  {!ownDestination && " · The account's"}
+                </>
+              ) : (
+                "No delivery destination saved."
+              )}{" "}
+              <Link href={`/orders/${order.id}/delivery`} className="portalRowLink">
+                {destination ? "Change" : "Set up"}
+              </Link>
+            </td>
+          </tr>
           {facts
             .filter(([, value]) => value)
             .map(([label, value]) => (
