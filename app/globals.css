@@ -5478,6 +5478,24 @@ button.navLogoutBtn {
   overflow: hidden;
 }
 
+/* A card whose picture is footage: the clip fills the band edge to edge, and
+   the task label sits on a dark chip so it reads over any frame. */
+.datasetCardArt.datasetCardArt-footage {
+  padding: 0;
+}
+.datasetCardFootage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  object-fit: cover;
+}
+.datasetCardArt-footage .datasetCardArtLabel {
+  padding: 0.15rem 0.4rem;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  opacity: 1;
+}
+
 .pxScene {
   --px-ink: var(--blue);
   --px-mid: var(--ink-35);

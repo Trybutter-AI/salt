@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { SCENE_TYPES } from "../../lib/businesses";
+import { LISTED_SCENES } from "../../lib/businesses";
 
 /** Clicking the chosen scene type clears it. */
 const sceneHref = (id: string, active: string | null) => (id === active ? "/" : `/?scene=${id}`);
@@ -28,7 +28,7 @@ export function DrawerBrowse({ onNavigate }: { onNavigate: () => void }) {
       >
         Everything
       </Link>
-      {SCENE_TYPES.map((s) => (
+      {LISTED_SCENES.map((s) => (
         <Link
           key={s.id}
           href={sceneHref(s.id, active)}
@@ -68,7 +68,7 @@ function SceneFilters() {
       <Link href="/" className={`marketChip${active ? "" : " marketChipActive"}`}>
         All
       </Link>
-      {SCENE_TYPES.map((s) => (
+      {LISTED_SCENES.map((s) => (
         <Link
           key={s.id}
           href={sceneHref(s.id, active)}
