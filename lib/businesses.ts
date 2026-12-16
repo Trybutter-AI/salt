@@ -177,12 +177,13 @@ const ON_REQUEST: Business[] = [
   request("R03", "electrical", ["Wiring installation", "Panel repair"], "Nigeria"),
 ];
 
-/* The new places sit in the second row, where they are seen. */
-/* A recorded card is listed only while there is footage of it to show. The
-   businesses behind the others still count in the totals. */
-const LISTED = RECORDED_CARDS.filter((card) => card.id in FOOTAGE);
+/* A card is listed only while there is footage of it to show, recorded or on
+   request. The businesses behind an unlisted card still count in the totals.
+   The places on request sit in the second row, where they are seen. */
+const listed = (cards: Business[]) => cards.filter((card) => card.id in FOOTAGE);
+const LISTED = listed(RECORDED_CARDS);
 
-export const BUSINESSES: Business[] = [...LISTED.slice(0, 3), ...ON_REQUEST, ...LISTED.slice(3)];
+export const BUSINESSES: Business[] = [...LISTED.slice(0, 3), ...listed(ON_REQUEST), ...LISTED.slice(3)];
 
 /** The scene types that have a card, which are the ones worth filtering by. */
 export const LISTED_SCENES = SCENE_TYPES.filter((s) => BUSINESSES.some((b) => b.scenes.includes(s.id)));
