@@ -1,6 +1,8 @@
 /**
  * What the index lists: one card for each kind of place where businesses have
- * at least an hour of accepted footage, as of 4 December 2026. Businesses
+ * at least an hour of accepted footage, as of 4 December 2026, and footage
+ * on hand to show on the card. A kind of place with no footage to show is
+ * left off the index. Businesses
  * named for the same first scene share a card, with their accepted hours and
  * delivered episodes added up, so no two cards carry the same title. Names,
  * addresses and some countries are left off on purpose. Retake the figures
@@ -126,8 +128,10 @@ const RECORDED_CARDS = merged(RECORDED);
  */
 const FOOTAGE: Partial<Record<string, string>> = {
   telecom: "Fibre splicing",
+  water: "Water production",
   carpentry: "Carpentry",
   food: "Cooking",
+  retail: "Shop attendance",
   construction: "Interior fitting",
 };
 
@@ -169,7 +173,14 @@ const ON_REQUEST: Business[] = [
 ];
 
 /* The new places sit in the second row, where they are seen. */
-export const BUSINESSES: Business[] = [...RECORDED_CARDS.slice(0, 3), ...ON_REQUEST, ...RECORDED_CARDS.slice(3)];
+/* A recorded card is listed only while there is footage of it to show. The
+   businesses behind the others still count in the totals. */
+const LISTED = RECORDED_CARDS.filter((card) => card.id in FOOTAGE);
+
+export const BUSINESSES: Business[] = [...LISTED.slice(0, 3), ...ON_REQUEST, ...LISTED.slice(3)];
+
+/** The scene types that have a card, which are the ones worth filtering by. */
+export const LISTED_SCENES = SCENE_TYPES.filter((s) => BUSINESSES.some((b) => b.scenes.includes(s.id)));
 
 /* What the cameras can record, not what has been uploaded: 64 cameras at
    2.5 hours a day over 20 days is 3,200 hours. */
