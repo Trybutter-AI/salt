@@ -88,6 +88,19 @@ const RECORDED: Business[] = [
   business(29, 1.5, 7, ["construction"], ["Painting"]),
 ];
 
+/**
+ * Cards whose picture is footage: six silent seconds from that business's own
+ * recordings, in public/card-footage/<id>.mp4 with <id>.jpg to show first.
+ * A card not listed here keeps its drawn scene. Only footage still held, with
+ * no face in it and nothing that names the place, goes here.
+ */
+const WITH_FOOTAGE = new Set(["B02", "B22", "B23"]);
+
+export function cardFootage(b: Business): { video: string; poster: string } | null {
+  if (!WITH_FOOTAGE.has(b.id)) return null;
+  return { video: `/card-footage/${b.id}.mp4`, poster: `/card-footage/${b.id}.jpg` };
+}
+
 function request(id: string, scene: SceneId, tasks: string[], country?: string): Business {
   return { id, country, validHours: 0, episodes: 0, scenes: [scene], tasks, rig: HEAD_CAMERA, onRequest: true };
 }

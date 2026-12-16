@@ -1,4 +1,4 @@
-import { askAboutHref, sceneType, type Business } from "../../lib/businesses";
+import { askAboutHref, cardFootage, sceneType, type Business } from "../../lib/businesses";
 import TaskPixelScene from "./TaskPixelScene";
 
 const SHOWN = 2;
@@ -47,14 +47,32 @@ export default function BusinessCard({
 }) {
   const scenes = business.scenes.map(sceneType);
   /* A school teaches many trades, and the range is the point. */
+  const footage = cardFootage(business);
   const tasksShown = business.scenes[0] === "school" ? business.tasks.length : SHOWN;
 
   return (
     <div className="datasetCard">
-      <div className="datasetCardArt">
-        <TaskPixelScene scene={scenes[0].art} seed={index} />
-        <span className="datasetCardArtLabel">{business.tasks[0]}</span>
-      </div>
+      {footage ? (
+        <div className="datasetCardArt datasetCardArt-footage">
+          <video
+            className="datasetCardFootage"
+            src={footage.video}
+            poster={footage.poster}
+            aria-label={`Footage: ${business.tasks[0]}`}
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="metadata"
+          />
+          <span className="datasetCardArtLabel">{business.tasks[0]}</span>
+        </div>
+      ) : (
+        <div className="datasetCardArt">
+          <TaskPixelScene scene={scenes[0].art} seed={index} />
+          <span className="datasetCardArtLabel">{business.tasks[0]}</span>
+        </div>
+      )}
 
       <h2 className="datasetCardTitle datasetCardTitleShort">{scenes[0].name}</h2>
 
