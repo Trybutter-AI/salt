@@ -132,7 +132,7 @@ const FOOTAGE: Partial<Record<string, { file: string; task: string }>> = {
   water: { file: "water", task: "Water production" },
   carpentry: { file: "carpentry", task: "Carpentry" },
   food: { file: "food", task: "Cooking" },
-  retail: { file: "retail", task: "Shop attendance" },
+  retail: { file: "fruit-stall", task: "Selling fruit" },
   construction: { file: "construction", task: "Interior fitting" },
   R04: { file: "school", task: "Assembly" },
   R05: { file: "cleaning", task: "Housekeeping" },
