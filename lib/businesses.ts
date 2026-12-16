@@ -1,8 +1,10 @@
 /**
- * What the index lists: one card for each business with at least an hour of
- * accepted footage, as of 4 December 2026, with its accepted hours and
- * delivered episodes. Names, addresses and some countries are left off on
- * purpose. Retake the figures rather than raising one by hand.
+ * What the index lists: one card for each kind of place where businesses have
+ * at least an hour of accepted footage, as of 4 December 2026. Businesses
+ * named for the same first scene share a card, with their accepted hours and
+ * delivered episodes added up, so no two cards carry the same title. Names,
+ * addresses and some countries are left off on purpose. Retake the figures
+ * for each business below rather than raising one by hand.
  *
  * Cards marked `onRequest` are places and trades a buyer can ask to have
  * recorded. They name no business, carry no figures and stay out of the
@@ -39,7 +41,10 @@ export const sceneType = (id: SceneId) => SCENE_TYPES.find((s) => s.id === id)!;
 const HEAD_CAMERA = { view: "Egocentric", lens: ["Binocular", "Head"], audio: true };
 
 export type Business = {
+  /** A recorded card's first scene, or an on-request card's own id. */
   id: string;
+  /** The listing numbers of the businesses on this card; none for on request. */
+  listings: string[];
   /** Left off where it isn't to be shown. Whatever is here reaches the browser. */
   country?: string;
   validHours: number;
@@ -53,9 +58,11 @@ export type Business = {
 
 function business(n: number, validHours: number, episodes: number, scenes: SceneId[], tasks: string[]): Business {
   const id = `B${String(n).padStart(2, "0")}`;
-  return { id, validHours, episodes, scenes, tasks, rig: HEAD_CAMERA };
+  return { id, listings: [id], validHours, episodes, scenes, tasks, rig: HEAD_CAMERA };
 }
 
+/* Each business by itself, most hours first. The cards are made from these
+   by `merged` below. */
 const RECORDED: Business[] = [
   business(1, 88.3, 216, ["garment"], ["Sewing", "Heat pressing", "Packaging", "Ironing", "Bundling", "Bartacking", "Trimming"]),
   business(2, 52.6, 135, ["telecom", "warehouse"], ["Fibre splicing", "Drop cable preparation", "Fibre cutting", "Van loading"]),
@@ -88,21 +95,59 @@ const RECORDED: Business[] = [
   business(29, 1.5, 7, ["construction"], ["Painting"]),
 ];
 
-/**
- * Cards whose picture is footage: six silent seconds from that business's own
- * recordings, in public/card-footage/<id>.mp4 with <id>.jpg to show first.
- * A card not listed here keeps its drawn scene. Only footage still held, with
- * no face in it and nothing that names the place, goes here.
- */
-const WITH_FOOTAGE = new Set(["B02", "B22", "B23"]);
+const unique = <T,>(values: T[]) => [...new Set(values)];
 
-export function cardFootage(b: Business): { video: string; poster: string } | null {
-  if (!WITH_FOOTAGE.has(b.id)) return null;
-  return { video: `/card-footage/${b.id}.mp4`, poster: `/card-footage/${b.id}.jpg` };
+/** Businesses named for the same first scene, as one card. Order is kept. */
+function merged(all: Business[]): Business[] {
+  const cards = new Map<SceneId, Business>();
+  for (const b of all) {
+    const card = cards.get(b.scenes[0]);
+    if (!card) {
+      cards.set(b.scenes[0], { ...b, id: b.scenes[0] });
+      continue;
+    }
+    card.listings = [...card.listings, ...b.listings];
+    card.validHours = Math.round((card.validHours + b.validHours) * 10) / 10;
+    card.episodes += b.episodes;
+    card.scenes = unique([...card.scenes, ...b.scenes]);
+    card.tasks = unique([...card.tasks, ...b.tasks]);
+  }
+  return [...cards.values()].sort((x, y) => y.validHours - x.validHours);
+}
+
+const RECORDED_CARDS = merged(RECORDED);
+
+/**
+ * Cards whose picture is footage: six silent seconds from the recordings of a
+ * business on that card, in public/card-footage/<card id>.mp4 with <id>.jpg
+ * to show first, and the task the clip shows. A card not listed here keeps
+ * its drawn scene. Only footage still held, with no face in it and nothing
+ * that names the place, goes here.
+ */
+const FOOTAGE: Partial<Record<string, string>> = {
+  telecom: "Fibre splicing",
+  carpentry: "Carpentry",
+  food: "Cooking",
+  construction: "Interior fitting",
+};
+
+export function cardFootage(b: Business): { video: string; poster: string; task: string } | null {
+  const task = FOOTAGE[b.id];
+  if (!task || b.onRequest) return null;
+  return { video: `/card-footage/${b.id}.mp4`, poster: `/card-footage/${b.id}.jpg`, task };
+}
+
+/**
+ * What a card is titled. A place on request is named with its country where
+ * a recorded card already has the scene's name.
+ */
+export function cardTitle(b: Business): string {
+  const name = sceneType(b.scenes[0]).name;
+  return b.onRequest && b.country ? `${name}, ${b.country}` : name;
 }
 
 function request(id: string, scene: SceneId, tasks: string[], country?: string): Business {
-  return { id, country, validHours: 0, episodes: 0, scenes: [scene], tasks, rig: HEAD_CAMERA, onRequest: true };
+  return { id, listings: [], country, validHours: 0, episodes: 0, scenes: [scene], tasks, rig: HEAD_CAMERA, onRequest: true };
 }
 
 const ON_REQUEST: Business[] = [
@@ -124,8 +169,7 @@ const ON_REQUEST: Business[] = [
 ];
 
 /* The new places sit in the second row, where they are seen. */
-export const BUSINESSES: Business[] = [...RECORDED.slice(0, 3), ...ON_REQUEST, ...RECORDED.slice(3)];
-
+export const BUSINESSES: Business[] = [...RECORDED_CARDS.slice(0, 3), ...ON_REQUEST, ...RECORDED_CARDS.slice(3)];
 
 /* What the cameras can record, not what has been uploaded: 64 cameras at
    2.5 hours a day over 20 days is 3,200 hours. */
@@ -140,12 +184,17 @@ const inWords = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /**
  * The sentence the request form opens with, written the way a buyer would
- * write it. A recorded business keeps its listing number, which is the only
- * thing that tells two businesses doing the same work apart.
+ * write it. A recorded card keeps its listing numbers, which are the only
+ * thing that tells businesses doing the same work apart. A card with many
+ * tasks is asked about by its scene, to keep the sentence short.
  */
 export function askAboutLine(b: Business): string {
   const tasks = inWords.format(b.tasks.map((task) => task.toLowerCase()));
-  if (!b.onRequest) return `I'm interested in your footage of ${tasks} (listing ${b.id}).`;
+  if (!b.onRequest) {
+    const what = b.tasks.length > 4 ? `${sceneType(b.scenes[0]).name.toLowerCase()} footage` : `footage of ${tasks}`;
+    const which = `${b.listings.length > 1 ? "listings" : "listing"} ${b.listings.join(", ")}`;
+    return `I'm interested in your ${what} (${which}).`;
+  }
   const where = b.country ? ` in ${b.country}` : "";
   return `I'd like footage of ${tasks}, recorded on request${where}.`;
 }
