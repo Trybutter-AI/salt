@@ -268,6 +268,37 @@ test("counts what was recorded, staged and delivered under the work linked to an
   assert.deepEqual([...(await matchedPrice(sql, [mine]))], [[mine, 750]]);
 });
 
+test("a bid that expires today stands for the whole day, whatever zone the database is in", async () => {
+  const [{ id: buyer }] = await sql`
+    INSERT INTO buyers (username, password_hash, name) VALUES ('book-day', 'x', 'Book Day') RETURNING id
+  `;
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const yesterday = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
+  /* A zone whose calendar day differs from the app's right now: ahead of it late in the day, behind it early. */
+  const zone = now.getUTCHours() >= 12 ? "Pacific/Kiritimati" : "Etc/GMT+12";
+  await sql.begin(async (tx) => {
+    await tx.unsafe(`SET LOCAL TIME ZONE '${zone}'`);
+    const [{ differs }] = await tx`SELECT current_date <> (now() AT TIME ZONE 'UTC')::date AS differs`;
+    assert.equal(differs, true);
+    const bid = async (expiresOn) =>
+      Number(
+        (
+          await tx`
+            INSERT INTO buyer_orders (buyer_id, title, scenes, regions, rigs, hours, license, status, rate_cents_per_hour, kind, expires_on)
+            VALUES (${buyer}, 'Bid', ${["food"]}, ${["africa"]}, ${["head"]}, 10, 'assignment', 'accepted', 700, 'shelf', ${expiresOn})
+            RETURNING id
+          `
+        )[0].id
+      );
+    const stands = await bid(today);
+    const over = await bid(yesterday);
+    const book = await readBook(tx, Number(buyer));
+    const ours = book.bids.filter((b) => [stands, over].includes(b.id));
+    assert.deepEqual(ours.map((b) => [b.id, b.expiresOn]), [[stands, today]]);
+  });
+});
+
 test("the book lists committed bids and open asks without names, less the hours matched", async () => {
   await sql`TRUNCATE market_matches, market_asks, sow_invites RESTART IDENTITY`;
   const [{ id: buyer }] = await sql`
