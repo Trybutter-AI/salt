@@ -121,7 +121,8 @@ const RECORDED_CARDS = merged(RECORDED);
 
 /**
  * Cards whose picture is footage: six silent seconds from the recordings of a
- * business on that card, in public/card-footage/<card id>.mp4 with <id>.jpg
+ * business on that card (for a place on request, sample footage of the work
+ * that can be asked for), in public/card-footage/<card id>.mp4 with <id>.jpg
  * to show first, and the task the clip shows. A card not listed here keeps
  * its drawn scene. Only footage still held, with no face in it and nothing
  * that names the place, goes here.
@@ -133,11 +134,13 @@ const FOOTAGE: Partial<Record<string, string>> = {
   food: "Cooking",
   retail: "Shop attendance",
   construction: "Interior fitting",
+  R04: "Assembly",
+  R05: "Housekeeping",
 };
 
 export function cardFootage(b: Business): { video: string; poster: string; task: string } | null {
   const task = FOOTAGE[b.id];
-  if (!task || b.onRequest) return null;
+  if (!task) return null;
   return { video: `/card-footage/${b.id}.mp4`, poster: `/card-footage/${b.id}.jpg`, task };
 }
 
@@ -156,6 +159,7 @@ function request(id: string, scene: SceneId, tasks: string[], country?: string):
 
 const ON_REQUEST: Business[] = [
   request("R04", "school", [
+    "Assembly",
     "Elder care",
     "Barbering",
     "Electrical work",
@@ -167,6 +171,7 @@ const ON_REQUEST: Business[] = [
     "Hairdressing",
     "Auto mechanics",
   ]),
+  request("R05", "cleaning", ["Furniture polishing", "Bathroom cleaning"]),
   request("R01", "construction", ["Masonry", "Formwork", "Painting"], "Brazil"),
   request("R02", "auto", ["Engine repair", "Motorbike repair"], "Nigeria"),
   request("R03", "electrical", ["Wiring installation", "Panel repair"], "Nigeria"),
