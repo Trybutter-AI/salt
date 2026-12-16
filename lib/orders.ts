@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "./db";
 import { readDeliveries, readProgress } from "./order-progress.mjs";
-import { deliveredPrice, matchedHours, matchedPrice, readBook } from "./market.mjs";
+import { deliveredPrice, matchedHours, matchedPrice, readBook, readFee, withFee } from "./market.mjs";
 import { costCents, hoursOf, unbilledHours, type OrderInput } from "./order-terms.mjs";
 
 /**
@@ -102,8 +102,15 @@ export async function countQuoted(buyerId: number): Promise<number> {
   return count;
 }
 
+/** Butter's fee on a market trade, for a page to show a bid with what it comes to. */
+export async function marketFee(): Promise<{ bps: number; minCents: number }> {
+  return sql ? readFee(sql) : { bps: 2000, minCents: 0 };
+}
+
 /**
- * Places an order with its bid: the most the account pays per delivered hour.
+ * Places an order with its bid. The bid is before Butter's fee; what is kept
+ * as the order's price is the bid and the fee on top, the most the account
+ * pays per delivered hour.
  * An owner or admin commits the account by placing it, so theirs goes on the
  * market at once. A member's waits for one of them to accept the price.
  */
@@ -111,13 +118,14 @@ export async function placeOrder(
   buyer: { buyerId: number; memberId: number; commits: boolean },
   order: OrderInput
 ): Promise<number> {
+  const priceCents = withFee(order.bidCents, await readFee(db()));
   const [row] = await db()<{ id: string }[]>`
     INSERT INTO buyer_orders (buyer_id, member_id, title, scenes, other_scene, regions, countries, rigs, rig_note,
                               hours, due_on, license, licenses, notes, kind, expires_on, rate_cents_per_hour, status, quoted_at,
                               accepted_at, accepted_by)
     VALUES (${buyer.buyerId}, ${buyer.memberId}, ${order.title}, ${order.scenes}, ${order.otherScene},
             ${order.regions}, ${order.countries}, ${order.rigs}, ${order.rigNote},
-            ${order.hours}, ${order.dueOn}, ${order.license}, ${order.licenses}, ${order.notes}, ${order.kind}, ${order.expiresOn}, ${order.bidCents},
+            ${order.hours}, ${order.dueOn}, ${order.license}, ${order.licenses}, ${order.notes}, ${order.kind}, ${order.expiresOn}, ${priceCents},
             ${buyer.commits ? "accepted" : "quoted"}, now(),
             ${buyer.commits ? db()`now()` : null}, ${buyer.commits ? buyer.memberId : null})
     RETURNING id

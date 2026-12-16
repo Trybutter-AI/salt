@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import StartChat from "../../components/buyer/StartChat";
 import { requireBuyer } from "../../../lib/buyer-portal";
 import { cartRefs } from "../../../lib/cart";
+import { marketFee } from "../../../lib/orders";
 
 export const metadata: Metadata = { title: "Get started", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -16,6 +17,6 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
   /* `?order=new` is where New order leads: the chat opens on the first card of an in the wild order, or with `shelf` an off the shelf one. */
   const kind = order === "new" ? "wild" : order === "shelf" ? "shelf" : "";
   const buyer = await requireBuyer(kind ? `/start?order=${order}` : "/start");
-  const saved = await cartRefs(buyer);
-  return <StartChat saved={[...saved]} canOrder={buyer.buyerId !== null} startOrder={kind} />;
+  const [saved, fee] = await Promise.all([cartRefs(buyer), marketFee()]);
+  return <StartChat saved={[...saved]} canOrder={buyer.buyerId !== null} startOrder={kind} fee={fee} />;
 }

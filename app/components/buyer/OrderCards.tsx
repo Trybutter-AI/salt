@@ -13,6 +13,7 @@ import {
   kindName,
   stepsFor,
   bidAsked,
+  bidLines,
   dayName,
   listed,
   monthsFrom,
@@ -57,7 +58,10 @@ export default function OrderCards({
   onChange,
   onBack,
   onCancel,
+  fee,
 }: {
+  /** Butter's fee, so the review says what the bid comes to. */
+  fee: { bps: number; minCents: number };
   order: OpenOrder;
   error: string;
   pending: boolean;
@@ -106,7 +110,8 @@ export default function OrderCards({
     ["Rights", shelf ? "Non-exclusive" : rightsAsked(draft.licenses)],
     ["Hours", draft.hours],
     ["Needed by", shelf ? "" : draft.dueOn ? dayName(draft.dueOn) : "No deadline"],
-    ["Your bid", bidAsked(draft.bid)],
+    /* The bid, the fee on top of it, and what that comes to. */
+    ...(bidLines(draft.bid, fee).length > 0 ? bidLines(draft.bid, fee) : ([["Your bid", bidAsked(draft.bid)]] as [string, string][])),
     ["Expires", shelf && draft.expiresOn ? (draft.expiresOn === today ? "Today" : dayName(draft.expiresOn)) : ""],
     ["Tasks and notes", shelf ? "" : draft.notes.trim()],
   ];

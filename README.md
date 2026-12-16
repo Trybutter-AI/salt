@@ -177,8 +177,11 @@ step at a time (`ORDER_STEPS` in `lib/order-terms.mjs`, drawn by
    order is filed under, the looser of them.
 5. Hours: a few amounts as cards, or another.
 6. Needed by: no deadline, one, three or six months, or another day.
-7. Bid: the most the account pays per delivered hour, typed in US$. No
-   prices are offered. It is the order's price (`rate_cents_per_hour`).
+7. Bid: what the account bids per delivered hour, typed in US$, before
+   Butter's fee. No prices are offered. The chat says the bid back with what
+   it comes to with the fee, and the review card lists the bid, the fee and
+   what the buyer pays. The order's price (`rate_cents_per_hour`) is the bid
+   and the fee on top: the most the account pays per delivered hour.
 8. Tasks and notes, which can be left empty.
 
 Cards are only picked, never typed in. While a card is up the chat box
@@ -233,8 +236,10 @@ listing license and only to an order for a non-exclusive license. The Butter Mar
 workspace a SOW invite; when the workspace accepts, the work is linked to the
 order by itself. A trade is at the ask: the workspace is paid what it asked, and the buyer
 pays the ask with Butter's fee on top (20% of the ask, read from the seller
-app's `market_settings`). Asks on the book are shown with the fee added, which is the price a
-bid has to reach, and a buyer may pay less than it bid. `bill` prices
+app's `market_settings`). Every price on the book is before the fee, a bid and an ask
+alike, the same number the seller app shows a workspace; an opened line and an
+order's page say what the buyer pays with the fee on top. A bid is the order's
+price with the fee taken off (`netOfFee`), and a buyer may pay less than it bid. `bill` prices
 delivered hours at what each match settled on. An order's page shows how many
 of its hours are matched and at what price. An
 order nothing is matched to can still be cancelled.

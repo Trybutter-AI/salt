@@ -50,7 +50,18 @@ const today = () => new Date().toISOString().slice(0, 10);
  * moves the order on. `startOrder` names a kind of order to open the chat
  * with, its first card already up, which is where New order leads.
  */
-export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: { saved: string[]; canOrder: boolean; startOrder: "" | "wild" | "shelf" }) {
+export default function StartChat({
+  saved: savedAtLoad,
+  canOrder,
+  startOrder,
+  fee,
+}: {
+  saved: string[];
+  canOrder: boolean;
+  startOrder: "" | "wild" | "shelf";
+  /** Butter's fee on a market trade, which an order's bid is said with. */
+  fee: { bps: number; minCents: number };
+}) {
   const router = useRouter();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [saved, setSaved] = useState(() => new Set(savedAtLoad));
@@ -160,7 +171,7 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
     setTurns((before) => [
       ...before,
       { role: "assistant", text: steps[at].ask, asked: order.step },
-      { role: "user", text: stepAnswer(order.step, order.draft), answered: order.step },
+      { role: "user", text: stepAnswer(order.step, order.draft, fee), answered: order.step },
     ]);
     setOrder({ ...order, step: steps[at + 1].id });
   };
@@ -293,6 +304,7 @@ export default function StartChat({ saved: savedAtLoad, canOrder, startOrder }: 
             onChange={changeOrder}
             onBack={lastCard}
             onCancel={() => setOrder(null)}
+            fee={fee}
           />
         )}
         {/* Stops short of the box held at the bottom, so the last line is not under it. */}
