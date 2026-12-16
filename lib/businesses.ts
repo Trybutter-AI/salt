@@ -122,26 +122,27 @@ const RECORDED_CARDS = merged(RECORDED);
 /**
  * Cards whose picture is footage: six silent seconds from the recordings of a
  * business on that card (for a place on request, sample footage of the work
- * that can be asked for), in public/card-footage/<card id>.mp4 with <id>.jpg
+ * that can be asked for), in public/card-footage/<file>.mp4 with <file>.jpg
  * to show first, and the task the clip shows. A card not listed here keeps
  * its drawn scene. Only footage still held, with no face in it and nothing
  * that names the place, goes here.
  */
-const FOOTAGE: Partial<Record<string, string>> = {
-  telecom: "Fibre splicing",
-  water: "Water production",
-  carpentry: "Carpentry",
-  food: "Cooking",
-  retail: "Shop attendance",
-  construction: "Interior fitting",
-  R04: "Assembly",
-  R05: "Housekeeping",
+const FOOTAGE: Partial<Record<string, { file: string; task: string }>> = {
+  telecom: { file: "telecom", task: "Fibre splicing" },
+  water: { file: "water", task: "Water production" },
+  carpentry: { file: "carpentry", task: "Carpentry" },
+  food: { file: "food", task: "Cooking" },
+  retail: { file: "retail", task: "Shop attendance" },
+  construction: { file: "construction", task: "Interior fitting" },
+  R04: { file: "school", task: "Assembly" },
+  R05: { file: "cleaning", task: "Housekeeping" },
 };
 
 export function cardFootage(b: Business): { video: string; poster: string; task: string } | null {
-  const task = FOOTAGE[b.id];
-  if (!task) return null;
-  return { video: `/card-footage/${b.id}.mp4`, poster: `/card-footage/${b.id}.jpg`, task };
+  const footage = FOOTAGE[b.id];
+  if (!footage) return null;
+  const { file, task } = footage;
+  return { video: `/card-footage/${file}.mp4`, poster: `/card-footage/${file}.jpg`, task };
 }
 
 /**
