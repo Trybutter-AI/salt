@@ -9767,6 +9767,36 @@ body[data-wb-rail="collapsed"] .workbench {
   margin: 0;
   padding: 1rem var(--market-gutter);
 }
+/* The filters: one band above the list, on the page gutter, one control for
+   each column. They wrap on a narrow pane. */
+.marketFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem var(--market-gutter);
+  border-bottom: var(--hairline, 1px) solid var(--line-soft);
+}
+.marketFilters .formInput {
+  width: 5.8rem;
+  font-size: 0.84rem;
+  padding: 0.3rem 0.5rem;
+}
+/* No stepper arrows: the box is as wide as its placeholder. */
+.marketFilters .formInput[type="number"] {
+  appearance: textfield;
+}
+.marketFilters .formInput::-webkit-inner-spin-button,
+.marketFilters .formInput::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.marketFilters .formSelect {
+  width: auto;
+  max-width: 12rem;
+  padding-right: 1.9rem;
+  background-position: right 0.6rem center;
+}
 .marketTable {
   width: 100%;
   table-layout: fixed;
