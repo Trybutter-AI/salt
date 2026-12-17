@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
 import type { OrderView } from "./OrderViews";
-import { ORDER_REGIONS, ORDER_RIGS, ORDER_SCENES, dayName, listed, rightsAsked } from "../../../lib/order-terms.mjs";
+import { MARKET_TIMEFRAMES, ORDER_REGIONS, ORDER_RIGS, ORDER_SCENES, dayName, listed, rightsAsked } from "../../../lib/order-terms.mjs";
+import { EXPIRY_TIMES, NO_FILTERS, anyFilter, expiryTimes, passes, present, type MarketFilters } from "../../../lib/market-filter.mjs";
 
 export type MarketLine = {
   id: number;
@@ -49,15 +50,19 @@ const expiry = (day: string | null, today: string) => (day === null ? "Open" : d
 /**
  * One list: a table that runs to the edges of the pane. A line is hovered
  * and clicked as a whole. On the market it opens underneath to its details,
- * one at a time; given `href` it goes to that page instead.
+ * one at a time; given `href` it goes to that page instead. Given `times`
+ * it has a band of filters above it, one for each column, that narrow the
+ * list together; each offers only what some line on the list names.
  */
 function List<L extends MarketLine>({
   price,
   time,
   timeOf,
+  timesOf,
+  times,
   sideOf,
   empty,
-  lines,
+  lines: all,
   facts,
   link,
   href,
@@ -67,6 +72,9 @@ function List<L extends MarketLine>({
   price: string;
   time: "Time" | "Expires";
   timeOf: (line: L) => string;
+  /** The time choices a line falls under, and every choice in order. With these, the list can be filtered. */
+  timesOf?: (line: L) => string[];
+  times?: readonly string[];
   /** Says Bid or Ask in a first column, for a list that holds both. */
   sideOf?: (line: L) => string;
   empty: string;
@@ -81,8 +89,55 @@ function List<L extends MarketLine>({
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
   const columns = (sideOf ? 7 : 6) + more.length;
+  const [filters, setFilters] = useState<MarketFilters>(NO_FILTERS);
+  const set = (key: keyof MarketFilters) => (e: { target: { value: string } }) => setFilters({ ...filters, [key]: e.target.value });
+  const fallsUnder = (line: L) => timesOf?.(line) ?? [];
+  const timesShown = new Set(all.flatMap(fallsUnder));
+  const lines = times ? all.filter((line) => passes(line, filters, { side: sideOf?.(line), times: fallsUnder(line) })) : all;
+  const pick = (key: "side" | "scene" | "region" | "rig" | "time", name: string, options: { id: string; name: string }[]) => (
+    <select className="formInput formSelect" aria-label={name} value={filters[key]} onChange={set(key)}>
+      <option value="">{name}</option>
+      {options.map((option) => (
+        <option key={option.id} value={option.id}>
+          {option.name}
+        </option>
+      ))}
+    </select>
+  );
+  const typed = (key: "minPrice" | "maxPrice" | "minHours" | "maxHours", name: string) => (
+    <input
+      className="formInput"
+      type="number"
+      min={0}
+      step={key.endsWith("Price") ? "0.01" : "1"}
+      inputMode="decimal"
+      placeholder={name}
+      aria-label={name}
+      value={filters[key]}
+      onChange={set(key)}
+    />
+  );
 
   return (
+    <>
+    {times && all.length > 0 && (
+      <div className="marketFilters" role="group" aria-label="Filters">
+        {sideOf && pick("side", "Side", [{ id: "Bid", name: "Bid" }, { id: "Ask", name: "Ask" }])}
+        {typed("minPrice", "Min price")}
+        {typed("maxPrice", "Max price")}
+        {typed("minHours", "Min hours")}
+        {typed("maxHours", "Max hours")}
+        {pick("scene", "Scenes", present(ORDER_SCENES, all.map((line) => line.scenes)))}
+        {pick("region", "Region", present(ORDER_REGIONS, all.map((line) => line.regions)))}
+        {pick("rig", "Rig", present(ORDER_RIGS, all.map((line) => line.rigs)))}
+        {pick("time", time, times.filter((t) => timesShown.has(t)).map((t) => ({ id: t, name: t })))}
+        {anyFilter(filters) && (
+          <button type="button" className="formLinkBtn" onClick={() => setFilters(NO_FILTERS)}>
+            Clear
+          </button>
+        )}
+      </div>
+    )}
     <table className="marketTable">
       <thead>
         <tr>
@@ -117,7 +172,7 @@ function List<L extends MarketLine>({
       <tbody>
         {lines.length === 0 && (
           <tr className="marketEmpty">
-            <td colSpan={columns}>{empty}</td>
+            <td colSpan={columns}>{all.length === 0 ? empty : "No matches"}</td>
           </tr>
         )}
         {lines.map((line) => {
@@ -179,6 +234,7 @@ function List<L extends MarketLine>({
         })}
       </tbody>
     </table>
+    </>
   );
 }
 
@@ -192,14 +248,17 @@ const details = (line: MarketLine) =>
 /** What a line costs a buyer once Butter's fee is on top. Nothing for a line with no price. */
 const withFeeFact = (line: MarketLine): Fact[] => (line.payCentsPerHour > 0 ? [["With Butter fee", usd(line.payCentsPerHour)]] : []);
 
+/** The time frames an in the wild line can show, soonest first. */
+const WILD_TIMES = [...MARKET_TIMEFRAMES.map((t) => t.name), "Open"];
+
+/** What the row does not already say. The hours in the row are the ones still open. */
 const bidFacts = (line: WildLine): Fact[] => {
   const facts: Fact[] = [
-    ["Posted by", line.mine ? "Your account" : line.party],
     ...withFeeFact(line),
     ["Rights", rightsAsked(line.licenses)],
     ["Needed by", line.dueOn ? dayName(line.dueOn) : "No deadline"],
-    ["Hours", line.hours === line.ordered ? count(line.ordered) : `${count(line.hours)} open of ${count(line.ordered)}`],
   ];
+  if (line.ordered > line.hours) facts.push(["Committed", `${count(line.ordered - line.hours)} h`]);
   if (line.rigNote) facts.push(["Rig", line.rigNote]);
   if (line.notes) facts.push(["Tasks", line.notes]);
   return facts;
@@ -234,18 +293,19 @@ export default function MarketBook({
     ];
     return (
       <List
+        key="shelf"
         price="Price"
         time="Expires"
         timeOf={(line) => expiry(line.expiresOn, today)}
+        timesOf={(line) => expiryTimes(line.expiresOn, today)}
+        times={EXPIRY_TIMES}
         sideOf={(line) => line.side}
         empty="Nothing off the shelf yet"
         lines={lines}
         facts={(line) => [
-          ["Posted by", line.mine ? "Your account" : line.party],
           ...withFeeFact(line),
           ["Footage", "Recorded"],
           ["Rights", "Non-exclusive"],
-          ["Hours", count(line.hours)],
         ]}
         link={(line) => line.side === "Bid" && details(line)}
       />
@@ -253,9 +313,12 @@ export default function MarketBook({
   }
   return (
     <List
+      key="wild"
       price="Bid"
       time="Time"
       timeOf={(line) => line.timeframe}
+      timesOf={(line) => [line.timeframe]}
+      times={WILD_TIMES}
       empty="Nothing in the wild yet"
       lines={bids.filter((b) => b.kind === "wild")}
       facts={bidFacts}
