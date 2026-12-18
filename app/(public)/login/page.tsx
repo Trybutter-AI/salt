@@ -21,6 +21,22 @@ const GOOGLE_ERRORS: Record<string, string> = {
   google_auth_failed: "Google sign-in did not finish. Try again.",
 };
 
+/** Why a buyer comes here, beside the form. */
+const POINTS = [
+  {
+    title: "Diverse",
+    text: "Real work from construction sites, garment floors, kitchens, auto shops and more.",
+  },
+  {
+    title: "Direct to data collectors",
+    text: "Footage comes straight from the small businesses and workers who record it.",
+  },
+  {
+    title: "Data provenance",
+    text: "Every recording is tied to the worker who made it and the release they signed.",
+  },
+];
+
 /**
  * Buyer sign-in. Accounts are by invitation: an address on Butter's list
  * signs in by proving it owns the address, through Google or a code sent to
@@ -37,25 +53,39 @@ export default async function MarketplaceLoginPage({
   if (await verifyBuyerSession()) redirect(safeNext);
 
   return (
-    <main className="formSection">
-      <h1 className="formH1">Log in</h1>
+    <main className="loginSplit">
+      <section className="loginPitch">
+        <h2 className="loginPitchHeading">Human data for physical AI</h2>
+        <ul className="loginPoints">
+          {POINTS.map((point) => (
+            <li key={point.title}>
+              <h3>{point.title}</h3>
+              <p>{point.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      {error && GOOGLE_ERRORS[error] && (
-        <p className="formMsg formMsg-error" role="alert">
-          {GOOGLE_ERRORS[error]}
+      <div className="loginForm">
+        <h1 className="formH1">Log in</h1>
+
+        {error && GOOGLE_ERRORS[error] && (
+          <p className="formMsg formMsg-error" role="alert">
+            {GOOGLE_ERRORS[error]}
+          </p>
+        )}
+
+        {isGoogleAuthConfigured() && <AuthProviderButtons next={safeNext} />}
+
+        <BuyerLoginForm next={safeNext} />
+
+        <p className="formSwitch">
+          Not invited yet? <Link href="/signup">Request access</Link>
         </p>
-      )}
-
-      {isGoogleAuthConfigured() && <AuthProviderButtons next={safeNext} />}
-
-      <BuyerLoginForm next={safeNext} />
-
-      <p className="formSwitch">
-        Not invited yet? <Link href="/signup">Request access</Link>
-      </p>
-      <p className="formSwitch">
-        Selling data? <a href={loginUrl("/login")}>Provider log in</a>
-      </p>
+        <p className="formSwitch">
+          Selling data? <a href={loginUrl("/login")}>Provider log in</a>
+        </p>
+      </div>
     </main>
   );
 }

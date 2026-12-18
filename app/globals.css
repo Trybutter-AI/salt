@@ -21,6 +21,9 @@
      from a full-width bar's own edge to that content edge, for the header,
      the scene row and the footer, which span the window. */
   --site-frame: 1280px;
+  /* The header's cells after Butter's block take half the frame, the same on
+     every page. The log-in page's rule carries on down from their left edge. */
+  --nav-cells: 640px;
   --site-pad: 2.5rem;
   --site-gutter: max(var(--site-pad), calc((100% - var(--site-frame)) / 2 + var(--site-pad)));
   /* The header's height, and where a page's first line starts, measured
@@ -7095,6 +7098,14 @@ button.providerTypeCard:disabled {
 .marketNavActions {
   display: flex;
   align-items: stretch;
+  flex: none;
+  min-width: var(--nav-cells);
+}
+/* The cells share out whatever their words leave of that width. */
+.marketNavActions > * {
+  flex: 1 0 auto;
+  justify-content: center;
+  text-align: center;
 }
 /* Log out is a submit button inside a form; the form has to stretch before
    the button can. */
@@ -7110,7 +7121,7 @@ button.providerTypeCard:disabled {
 .marketNavAccount {
   display: flex;
   align-items: center;
-  padding: 0 1.4rem;
+  padding: 0 1.1rem;
   border: 0;
   border-left: var(--hairline) solid var(--line);
   background: none;
@@ -7136,13 +7147,13 @@ button.providerTypeCard:disabled {
    logged-in one, and a button inherits neither of these from the body. */
 button.marketNavLogin {
   flex: 1;
+  justify-content: inherit;
   font-family: var(--font-sans);
   cursor: pointer;
 }
 
 /* The one filled cell: the way in for a buyer who has no account yet. */
 .marketNavSignup {
-  padding: 0 1.9rem;
   background: var(--yellow);
 }
 .marketNavSignup:hover,
@@ -7157,7 +7168,7 @@ button.marketNavLogin {
    height. */
 .marketNavAccount {
   display: block;
-  max-width: calc(14ch + 2.8rem);
+  max-width: calc(14ch + 2.2rem);
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: calc(var(--site-header) - var(--rule));
@@ -9959,7 +9970,85 @@ body[data-wb-rail="collapsed"] .workbench {
   padding-top: calc(var(--site-top) - var(--site-header));
 }
 
-/* Forms keep a readable measure, from the shared left edge. */
+/* A form keeps a readable measure in the middle of the frame. */
 .siteFrame .formSection > * {
   max-width: 760px;
+  margin-inline: auto;
+}
+
+/* Log in: what the marketplace offers in the left half, the form in the
+   right, under the header's cells so the rule between them carries on from
+   the one beside Butter's block. The points are ruled
+   across the whole half. Narrower, the form comes first. */
+.loginSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--nav-cells);
+  min-height: inherit;
+}
+.loginPitch {
+  display: flex;
+  flex-direction: column;
+}
+.loginPitchHeading {
+  max-width: 12em;
+  margin: 0;
+  padding: calc(var(--site-top) - var(--site-header)) var(--site-pad) 3rem;
+  font-size: clamp(1.9rem, 3.5vw, 2.5rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.loginPoints {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.loginPoints li {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.75rem var(--site-pad);
+  border-top: var(--hairline) solid var(--line);
+}
+.loginPoints h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.loginPoints p {
+  max-width: 30rem;
+  margin: 0;
+  line-height: 1.55;
+  opacity: 0.75;
+}
+.loginForm {
+  padding: calc(var(--site-top) - var(--site-header)) var(--site-pad) 4rem;
+  border-left: var(--hairline) solid var(--line);
+}
+.loginForm > * {
+  max-width: 30rem;
+  margin-inline: auto;
+}
+.loginForm > .formH1 {
+  margin-bottom: 2rem;
+}
+@media (max-width: 1100px) {
+  .loginSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .loginForm {
+    order: -1;
+    border-left: 0;
+  }
+  .loginPitch {
+    border-top: var(--hairline) solid var(--line);
+  }
+  .loginPitchHeading {
+    padding-block: 2.5rem 2rem;
+  }
 }
