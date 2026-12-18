@@ -224,14 +224,8 @@ a.row:focus-visible {
   border-bottom: var(--hairline) solid var(--line);
 }
 .facts > div {
-  padding: 1rem 2rem 1rem 0;
-  margin-right: 2rem;
-  border-right: var(--hairline) solid var(--line);
+  padding: 1rem 3rem 1rem 0;
   min-width: 9rem;
-}
-.facts > div:last-child {
-  border-right: 0;
-  margin-right: 0;
 }
 .facts dt {
   font-family: var(--font-mono);
