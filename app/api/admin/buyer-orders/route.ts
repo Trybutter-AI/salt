@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { json, refusal } from "../../../../lib/admin-token";
+import { chargeNow } from "../../../../lib/payments";
 import { OrderError, billOrder, closeOrder, linkWork, listAllOrders, quoteOrder } from "../../../../lib/orders";
 
 export const runtime = "nodejs";
@@ -26,7 +27,9 @@ export async function GET(req: NextRequest) {
  *       names a work order in Butter App as collecting for it; its footage then counts on the buyer's page
  *   { "unlink": { "order": 7, "contract": 345 } }
  *   { "bill": { "order": 7, "hours"?: 40, "amount_cents"?: 48000, "description"?: "..." } }
- *       asks the buyer to pay: with only `order`, every delivered hour not yet billed, at the order's price
+ *       asks the buyer to pay: with only `order`, every delivered hour not yet billed, at the order's price.
+ *       An account that has saved a payment method is invoiced and charged at once; the answer's
+ *       `charge` is none, paid, processing or failed
  *   { "complete": 7 }   the order is finished
  *   { "cancel": 7 }     the order is called off
  */
@@ -51,7 +54,9 @@ export async function POST(req: NextRequest) {
     }
     const bill = part("bill");
     if (bill) {
-      return json({ ok: true, ...(await billOrder({ order: bill.order, hours: bill.hours, amountCents: bill.amount_cents, description: bill.description })) });
+      const billed = await billOrder({ order: bill.order, hours: bill.hours, amountCents: bill.amount_cents, description: bill.description });
+      /* An account with a saved method is charged there and then; `charge` says how that went. */
+      return json({ ok: true, ...billed, charge: await chargeNow(billed.id) });
     }
     if ("complete" in body) {
       await closeOrder(body.complete, "complete");
