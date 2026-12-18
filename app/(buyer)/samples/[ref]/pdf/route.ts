@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyBuyerSession } from "../../../../../lib/buyer-auth";
 import { emailDomain } from "../../../../../lib/auth/kyb";
+import { signedNda } from "../../../../../lib/nda";
 import { captureServerEvent } from "../../../../../lib/posthog-server";
 import { readOriginal } from "../../../../../lib/sample-files";
 import { getRoomDataset, listRoomPictures } from "../../../../../lib/sample-room";
@@ -27,7 +28,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ref
   const gone = () => new NextResponse(null, { status: 404, headers: NO_STORE });
 
   const buyer = await verifyBuyerSession();
-  if (!buyer) return gone();
+  if (!buyer || !(await signedNda(buyer.memberId))) return gone();
 
   const { ref } = await params;
   const found = await getRoomDataset(ref);

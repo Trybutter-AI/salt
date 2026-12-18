@@ -9332,6 +9332,18 @@ body[data-wb-rail="collapsed"] .workbench {
   max-width: 44rem;
   margin: 0 0 1.75rem;
 }
+/* A contract to read: set to a reading width, its signature blocks kept line by line. */
+.buyerAgreement {
+  max-width: 44rem;
+  margin: 1.5rem 0 2rem;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.buyerAgreement p {
+  margin: 0 0 1rem;
+}
 .buyerForm .formFooter {
   margin-top: 0;
 }

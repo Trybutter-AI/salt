@@ -3,7 +3,7 @@ import Link from "next/link";
 import DataRows, { type DataRow } from "../../components/buyer/DataRows";
 import SendCartForm from "../../components/buyer/SendCartForm";
 import { removeFromCartAction, requestSampleAction } from "../../actions/cart";
-import { requireBuyer } from "../../../lib/buyer-portal";
+import { requireRoom } from "../../../lib/buyer-portal";
 import { listCart, listSentCarts, requestedRefs } from "../../../lib/cart";
 import { listRoomDatasets } from "../../../lib/sample-room";
 import { day } from "../../../lib/format";
@@ -24,7 +24,7 @@ const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ")
  * all of them. Under it, what was asked for before.
  */
 export default async function SampleRoomPage() {
-  const buyer = await requireBuyer("/samples");
+  const buyer = await requireRoom("/samples");
   const [lines, sent, asked, catalog] = await Promise.all([
     listCart(buyer),
     listSentCarts(buyer),
@@ -104,6 +104,10 @@ export default async function SampleRoomPage() {
           </table>
         </>
       )}
+
+      <p>
+        <Link href="/samples/nda">Mutual NDA</Link>
+      </p>
     </main>
   );
 }

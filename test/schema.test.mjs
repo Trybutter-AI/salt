@@ -89,6 +89,7 @@ test("applies to an empty database", async () => {
     "buyer_delivery_endpoints",
     "buyer_interest",
     "buyer_members",
+    "buyer_nda_signatures",
     "buyer_order_delivery_endpoints",
     "buyer_order_work",
     "buyer_orders",
@@ -980,4 +981,44 @@ test("originals are off until Butter opens a dataset to an account", async () =>
   assert.ok(zipRoute.indexOf("mayDownloadOriginals(buyer, found.dataset.ref)") < zipRoute.indexOf("zipStream("), "checked before a byte is read");
   const access = await readFile(path.join(ROOT, "lib", "original-access.ts"), "utf8");
   assert.match(access, /buyer\.buyerId === null/, "a person with no account never has it");
+});
+
+/** Mirrors `signedNda` and `signNda` in lib/nda.ts. */
+test("an NDA is signed once per person per version, and kept", async () => {
+  const { NDA_VERSION, ndaText } = await import("../lib/nda-text.mjs");
+  await migrate();
+  const ana = await invite("ana@prospect.test");
+  const ben = await invite("ben@prospect.test");
+  const signed = (memberId, version = NDA_VERSION) =>
+    sql`SELECT agreement FROM buyer_nda_signatures WHERE member_id = ${memberId} AND version = ${version}`;
+  const sign = (name) => sql`
+    INSERT INTO buyer_nda_signatures (member_id, version, email, company, name, title, address, agreement)
+    VALUES (${ana}, ${NDA_VERSION}, 'ana@prospect.test', 'Prospect', ${name}, 'CEO', '1 Road',
+            ${ndaText({ company: "Prospect", name, title: "CEO", address: "1 Road", email: "ana@prospect.test", date: "18 Dec 2026" })})
+    ON CONFLICT (member_id, version) DO NOTHING
+  `;
+  assert.equal((await signed(ana)).length, 0);
+  await sign("Ana");
+  await sign("Someone Else");
+  const rows = await signed(ana);
+  assert.equal(rows.length, 1);
+  assert.match(rows[0].agreement, /Signed electronically by: Ana/, "the first signature stands");
+  assert.equal((await signed(ben)).length, 0, "a colleague signs for themselves");
+  assert.equal((await signed(ana, "later")).length, 0, "new wording is signed again");
+  await assert.rejects(sql`DELETE FROM buyer_members WHERE id = ${ana}`, /foreign key/);
+});
+
+/** Every way into the sample room checks the NDA before it reads anything. */
+test("nothing in the sample room opens before the NDA is signed", async () => {
+  const room = path.join(ROOT, "app", "(buyer)", "samples");
+  for (const page of ["page.tsx", "[ref]/page.tsx"]) {
+    const source = await readFile(path.join(room, page), "utf8");
+    assert.match(source, /await requireRoom\(/, page);
+    assert.doesNotMatch(source, /requireBuyer/, page);
+  }
+  for (const route of ["[ref]/originals/route.ts", "[ref]/pdf/route.ts", "media/[id]/route.ts"]) {
+    const source = await readFile(path.join(room, route), "utf8");
+    const guard = source.indexOf("!(await signedNda(buyer.memberId))) return gone();");
+    assert.ok(guard > 0 && guard < source.indexOf("await params"), route);
+  }
 });
