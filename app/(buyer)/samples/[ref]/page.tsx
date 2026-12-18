@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import RoomMedia from "../../../components/sample-room/RoomMedia";
 import RecordingDocs from "../../../components/sample-room/RecordingDocs";
 import styles from "../../../components/sample-room/sample-room.module.css";
-import { requireBuyer } from "../../../../lib/buyer-portal";
+import { requireRoom } from "../../../../lib/buyer-portal";
 import { getRoomDataset } from "../../../../lib/sample-room";
 import { cartRefs, requestedRefs } from "../../../../lib/cart";
 import { mayDownloadOriginals } from "../../../../lib/original-access";
@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function SampleDatasetPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
   /* Signed out, a ref that exists and one that does not both go to the sign-in form. */
-  const buyer = await requireBuyer(`/samples/${encodeURIComponent(ref)}`);
+  const buyer = await requireRoom(`/samples/${encodeURIComponent(ref)}`);
 
   const found = await getRoomDataset(ref);
   if (!found) notFound();
