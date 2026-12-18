@@ -141,6 +141,14 @@ Butter turns it on through `POST /api/admin/buyer-members` with
 `{ "originals": { "company": "...", "refs": ["BTR-001"] } }`, and off again
 with `"revoke": true`. What the room shows stays stamped either way.
 
+**Check the data with your agent**, on every dataset's page, is a prompt the
+buyer copies into their own AI agent (`lib/agent-prompt.mjs`). It holds what
+the page states (facts, sample files, the data schema) and what to check. It
+has no links, tokens or buyer's email, and opens nothing: the buyer attaches
+what they can already download. It tells the agent which that is, so for video
+and audio, where the originals are not open to the account, only the stated
+facts and schema are checked.
+
 ### Sample room
 
 `/samples` is the buyer's own room: the datasets they kept with the Save
