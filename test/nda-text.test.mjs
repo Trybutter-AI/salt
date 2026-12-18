@@ -10,6 +10,7 @@ test("the agreement names the signer's company and nobody else's", () => {
   assert.ok(text.includes("and Acme $& Co (“Counterparty”)"));
   assert.ok(text.includes("Signed electronically by: Ana Diaz"));
   for (const t of [text, ndaText()]) {
+    assert.ok(t.includes("BUTTER SERVICES, INC.\nSigned electronically by: Jianing Tu\nTitle: COO"), "Butter's side is signed");
     assert.doesNotMatch(t, /nimblemind/i);
     assert.doesNotMatch(t, /\{company\}|\{date\}/);
   }
