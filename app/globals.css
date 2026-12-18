@@ -15,6 +15,19 @@
    alpha, or a font stack. Add a token here instead.
    ══════════════════════════════════════════════════════════════════ */
 :root {
+  /* The public pages' frame, the same one Butter's site is drawn in. Every
+     page's content starts and ends on the same two edges: a frame this wide,
+     centred, with this much room inside it. --site-gutter is the distance
+     from a full-width bar's own edge to that content edge, for the header,
+     the scene row and the footer, which span the window. */
+  --site-frame: 1280px;
+  --site-pad: 2.5rem;
+  --site-gutter: max(var(--site-pad), calc((100% - var(--site-frame)) / 2 + var(--site-pad)));
+  /* The header's height, and where a page's first line starts, measured
+     from the top of the window as on Butter's site. */
+  --site-header: 5.5rem;
+  --site-top: 8.5rem;
+
   /* ── 1. Brand ──
      Hex values are the design system's eight swatches, verbatim.
      Three were previously off against the doc and are now aligned:
@@ -646,28 +659,74 @@ body > main {
   transform: translateX(6px);
 }
 
-/* ── FOOTER ── */
+/* ── FOOTER ──
+   The same block as the one on Butter's site: indigo, the logo, plain
+   columns of links under small muted labels, one muted line at the foot.
+   Its words start on the frame's left edge (--site-gutter). */
 .footer {
-  background: var(--blue);
-  padding: 2rem 2.5rem;
+  background: var(--butter-ink);
+  color: var(--butter-white);
+  padding: 4rem var(--site-gutter) 2.5rem;
+}
+
+.footerTop {
   display: flex;
-  align-items: center;
   justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 2.5rem 4rem;
 }
 
 .footerLogo {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--yellow);
+  text-decoration: none;
+}
+
+.footerCols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem 5rem;
+}
+
+.footerCol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 8rem;
+}
+
+.footerLabel {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0 0 0.2rem;
+}
+
+.footerLink {
+  font-size: 0.9rem;
+  color: var(--butter-white);
+  text-decoration: none;
+}
+.footerLink:hover,
+.footerLink:focus-visible {
+  color: rgba(255, 255, 255, 0.65);
+  outline: none;
 }
 
 .footerNote {
-  font-size: 0.75rem;
-  color: var(--yellow);
-  opacity: 0.35;
-  font-weight: 400;
+  margin: 3.5rem 0 0;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+@media (max-width: 720px) {
+  .footer {
+    padding-top: 3rem;
+    padding-bottom: 2rem;
+  }
 }
 
 /* ── PERSONA LINE ── */
@@ -6937,7 +6996,13 @@ button.providerTypeCard:disabled {
   }
 }
 
-/* ── MARKETPLACE MICRO-SITE NAV ── */
+/* ── MARKETPLACE HEADER ──
+   The same bar as Butter's site. It is ruled into cells as tall as itself:
+   Butter's yellow block on the left, then one cell per link and the yellow
+   action. A cell fills with indigo under the pointer; nothing in the bar is
+   a button with room around it. The yellow runs from the window's edge with
+   the word on the page's shared left edge, and the last cell stops on the
+   frame's right rail. */
 .marketRoot {
   min-height: 100vh;
 }
@@ -6946,82 +7011,46 @@ button.providerTypeCard:disabled {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: var(--surface);
-  border-bottom: var(--rule) solid var(--line-soft);
+  background: var(--butter-white);
 }
 
 .marketNav {
   display: flex;
-  align-items: center;
-  gap: 2rem;
-  padding: 1.25rem 2.5rem;
+  align-items: stretch;
+  height: var(--site-header);
+  border-bottom: var(--rule) solid var(--line);
 }
-
-/* Primary browse axis: capture domain. */
-.marketNavCapabilities {
-  display: flex;
-  gap: 1.5rem;
-  flex: 1;
-  overflow-x: auto;
-}
-
-.marketNavLink {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--blue);
-  opacity: 0.65;
-  text-decoration: none;
-  white-space: nowrap;
-  /* Six capture domains, one of them "Degrees of Freedom", now share this
-     row. Without this the flex items shrink and nowrap clips the last label
-     mid-word; holding their width is what makes the container's overflow-x
-     actually scroll. */
+/* The room right of the last cell, out to the window's edge. A cell of its
+   own, so the widths in the bar are still measured against the whole bar. */
+.marketNav::after {
+  content: "";
   flex: none;
-  transition: opacity 0.15s ease;
+  width: max(0px, calc((100% - var(--site-frame)) / 2));
 }
 
-/* ── THE SIX DOMAINS ON A LAPTOP ──
-   Four capabilities shared the header row with the logo and the account
-   buttons. Six — one of them "Degrees of Freedom" — do not: below about
-   1180px what is left of the row is narrower than the labels, and the last
-   one gets clipped mid-word.
-
-   So the row wraps and the domains take a line of their own, the same shape
-   the signal chips below them already have. Nothing is hidden, and the
-   burger still takes over at phone widths. */
-@media (max-width: 1180px) {
-  .marketNav {
-    flex-wrap: wrap;
-    row-gap: 0.7rem;
-    padding-bottom: 0.9rem;
-  }
-  .marketNavCapabilities {
-    /* Last in the row, on its own line: the logo and the account block keep
-       their source order above it. */
-    order: 3;
-    flex-basis: 100%;
-    gap: 1.5rem;
-  }
+/* Butter's block is everything before the first link, all of it yellow. */
+.marketNav .navLogo {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--site-pad) 0 var(--site-gutter);
+  font-size: 1.55rem;
 }
-.marketNavLink:hover {
-  opacity: 1;
+.marketNav .navLogo:active {
+  transform: none;
+}
+.marketNav .navLogo:focus-visible {
+  outline-offset: calc(-1 * var(--focus-offset) - 2px);
+  outline-color: var(--yellow);
 }
 
-.marketNavLinkActive {
-  opacity: 1;
-  font-weight: 700;
-  border-bottom: 2px solid var(--yellow);
-}
-
-/* Secondary axis: sensor modality + SLAM, as constraints rather than browse. */
+/* The scene row under the bar, on the index only. */
 .marketSubNav {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.6rem 2.5rem;
-  border-top: var(--rule) solid var(--line-faint);
+  padding: 0.6rem var(--site-gutter);
+  border-bottom: var(--hairline) solid var(--line);
   background: var(--line-faint);
   overflow-x: auto;
   min-height: 2.6rem;
@@ -7065,192 +7094,169 @@ button.providerTypeCard:disabled {
 
 .marketNavActions {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  align-items: stretch;
+}
+/* Log out is a submit button inside a form; the form has to stretch before
+   the button can. */
+.marketNavActions form,
+.marketDrawerAccount form {
+  display: flex;
 }
 
-/* Seller entry point: plain underlined text, deliberately not a button, so it
-   sits beside the buyer CTAs without competing with them. */
-.marketNavSellLink {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--blue);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: var(--rule);
-  white-space: nowrap;
-  opacity: 0.75;
-  transition: opacity 0.15s ease;
-}
-.marketNavSellLink:hover {
-  opacity: 1;
-}
-
-/* Secondary buyer CTA. */
-.marketNavLogin {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--blue);
-  background: var(--surface);
-  border: var(--rule) solid var(--line-strong);
-  padding: 0.55rem 1rem;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: border-color 0.15s ease;
-}
-.marketNavLogin:hover {
-  border-color: var(--blue);
-}
-
-/* Signed-in buyer's name, sitting where the signup CTA otherwise is. */
+/* One cell: a link, Log in or Log out, the action, or the signed-in name. */
+.marketNavSellLink,
+.marketNavLogin,
+.marketNavSignup,
 .marketNavAccount {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  padding: 0 1.4rem;
+  border: 0;
+  border-left: var(--hairline) solid var(--line);
+  background: none;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--blue);
-  opacity: 0.7;
+  text-decoration: none;
   white-space: nowrap;
-  max-width: 14ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  transition: background-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
+}
+.marketNavSellLink:hover,
+.marketNavSellLink:focus-visible,
+.marketNavLogin:hover,
+.marketNavLogin:focus-visible {
+  background: var(--blue);
+  color: var(--butter-white);
+  outline: none;
 }
 
-/* `.marketNavLogin` is a link in the logged-out nav and a submit button in the
-   logged-in one — buttons don't inherit either of these from the body. */
+/* `.marketNavLogin` is a link in the logged-out bar and a submit button in the
+   logged-in one, and a button inherits neither of these from the body. */
 button.marketNavLogin {
+  flex: 1;
   font-family: var(--font-sans);
   cursor: pointer;
 }
 
+/* The one filled cell: the way in for a buyer who has no account yet. */
 .marketNavSignup {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--blue);
+  padding: 0 1.9rem;
   background: var(--yellow);
-  padding: 0.55rem 1rem;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: opacity 0.15s ease;
 }
-.marketNavSignup:hover {
-  opacity: 0.85;
+.marketNavSignup:hover,
+.marketNavSignup:focus-visible {
+  background: var(--blue);
+  color: var(--yellow);
+  outline: none;
 }
 
-/* ── MARKETPLACE MOBILE DRAWER ──
-   Everything the wide header spreads across three rows lives in here on a
-   phone: capabilities, modality chips, and the account actions. Burger and
-   panel are in the DOM at every width and simply display:none above 780px,
-   so nothing about the wide header depends on them. */
+/* The signed-in buyer's company, where the action otherwise is. A long name
+   is cut short, which a flex box cannot do, so the line itself is the cell's
+   height. */
+.marketNavAccount {
+  display: block;
+  max-width: calc(14ch + 2.8rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: calc(var(--site-header) - var(--rule));
+  color: var(--ink-55);
+}
+
+/* ── THE HEADER ON A NARROW SCREEN ──
+   Signed out, the logo and the four cells need about 830px side by side.
+   Below 860px the cells and the scene row move behind a toggle, the last
+   cell of the bar, and open under it as full-width rows, each ruled across.
+   Toggle and menu are in the DOM at every width and display:none above
+   860px, so nothing about the wide header depends on them. */
 .marketBurger {
   display: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-left: -0.5rem;
-  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--site-header);
+  padding: 0;
   background: none;
   border: 0;
+  border-left: var(--hairline) solid var(--line);
   color: var(--blue);
   cursor: pointer;
+  transition: background-color 0.15s var(--ease-out);
+}
+.marketBurger:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset) - 2px);
+}
+.marketBurger-open {
+  background: var(--yellow);
 }
 
 .marketBurgerBars {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   width: 20px;
 }
 .marketBurgerBars span {
   display: block;
   height: 2px;
   background: currentColor;
+  transition: transform 0.18s var(--ease-out), opacity 0.12s var(--ease-out);
 }
-.marketBurgerBars span + span {
-  margin-top: 4px;
+.marketBurger-open .marketBurgerBars span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
 }
-
-.marketScrim {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 110;
-  background: rgba(var(--ink-rgb), 0.4);
+.marketBurger-open .marketBurgerBars span:nth-child(2) {
   opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.2s var(--ease-out), visibility 0.2s var(--ease-out);
 }
-.marketScrim-on {
-  opacity: 1;
-  visibility: visible;
+.marketBurger-open .marketBurgerBars span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
 }
 
-/* Hidden rather than merely shifted, so the links stay out of the tab
-   order and off the accessibility tree while the panel is shut. */
+@media (prefers-reduced-motion: reduce) {
+  .marketBurger,
+  .marketBurgerBars span {
+    transition: none;
+  }
+}
+
+/* display: none keeps the shut menu's links out of the tab order and the
+   accessibility tree, so the toggle is the only way in. */
 .marketDrawer {
   display: none;
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 120;
-  flex-direction: column;
-  gap: 1.75rem;
-  width: min(300px, 84vw);
-  height: 100dvh;
-  padding: 1rem 1.25rem 1.5rem;
-  background: var(--surface);
-  border-right: var(--rule) solid var(--line);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  visibility: hidden;
-  transform: translateX(-100%);
-  transition: transform 0.22s var(--ease-out), visibility 0.22s var(--ease-out);
-}
-.marketDrawer-open {
-  visibility: visible;
-  transform: translateX(0);
 }
 
-.marketDrawerTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.marketDrawerClose {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  margin-right: -0.4rem;
-  flex-shrink: 0;
-  background: none;
-  border: var(--hairline) solid transparent;
-  color: var(--blue);
-  cursor: pointer;
-  opacity: 0.6;
-}
-.marketDrawerClose:hover {
-  opacity: 1;
-  border-color: var(--line);
-}
-.marketDrawerClose svg {
-  width: 16px;
-  height: 16px;
-}
-
+.marketDrawerAccount,
 .marketDrawerSection {
   display: flex;
   flex-direction: column;
 }
 
+.marketDrawer .marketNavSellLink,
+.marketDrawer .marketNavLogin,
+.marketDrawer .marketNavSignup,
+.marketDrawer .marketNavAccount,
+.marketDrawerLink {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  max-width: none;
+  padding: 0 var(--site-pad);
+  border-left: 0;
+  border-bottom: var(--hairline) solid var(--line);
+  line-height: inherit;
+}
+
 .marketDrawerLabel {
+  padding: 1.1rem var(--site-pad) 0.6rem;
   font-family: var(--font-mono);
   font-size: 0.62rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--blue);
   opacity: 0.45;
-  margin-bottom: 0.6rem;
+  border-bottom: var(--hairline) solid var(--line);
 }
 
 .marketDrawerLink {
@@ -7258,78 +7264,37 @@ button.marketNavLogin {
   font-weight: 700;
   color: var(--blue);
   text-decoration: none;
-  padding: 0.65rem 0.6rem;
-  margin: 0 -0.6rem;
-  opacity: 0.7;
-  border-left: 3px solid transparent;
 }
-.marketDrawerLink:hover {
-  opacity: 1;
-  background: var(--line-faint);
+.marketDrawerLink:hover,
+.marketDrawerLink:focus-visible {
+  background: var(--blue);
+  color: var(--butter-white);
+  outline: none;
 }
 .marketDrawerLinkActive {
-  opacity: 1;
   background: var(--butter-yellow-soft);
-  border-left-color: var(--yellow);
+}
+.marketDrawerSection > :last-child {
+  border-bottom: 0;
 }
 
-.marketDrawerChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-/* The account block is built for a horizontal header row, so the panel
-   restates it as a stack of full-width targets. */
-.marketDrawerFoot {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.75rem;
-  margin-top: auto;
-  padding-top: 1.25rem;
-  border-top: var(--rule) solid var(--line-soft);
-}
-.marketDrawerFoot .marketNavSellLink,
-.marketDrawerFoot .marketNavAccount {
-  text-align: center;
-}
-.marketDrawerFoot .marketNavAccount {
-  max-width: none;
-}
-/* Log out is a submit button inside a form; the form has to stretch
-   before the button can. */
-.marketDrawerFoot form {
-  width: 100%;
-}
-.marketDrawerFoot .marketNavLogin,
-.marketDrawerFoot .marketNavSignup {
-  display: block;
-  width: 100%;
-  text-align: center;
-  padding: 0.7rem 1rem;
-}
-
-body[data-market-drawer="open"] {
-  overflow: hidden;
-}
-
-@media (max-width: 780px) {
-  .marketNav {
-    gap: 0.75rem;
-    padding: 0.7rem 1.25rem;
-  }
+@media (max-width: 860px) {
   .marketBurger {
-    display: grid;
-  }
-  .marketScrim {
-    display: block;
-  }
-  .marketDrawer {
     display: flex;
   }
-  /* Both rows and the account block now live in the panel. */
-  .marketNavCapabilities,
+  .marketDrawer-open {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: calc(100dvh - var(--site-header));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--butter-white);
+    border-bottom: var(--rule) solid var(--line);
+  }
+  /* Both the cells and the scene row now live in the menu. */
   .marketNavActions,
   .marketSubNav {
     display: none;
@@ -7546,27 +7511,6 @@ body[data-market-drawer="open"] {
   opacity: 0.8;
 }
 
-/* ── FOOTER LINKS ── */
-.footerLinks {
-  display: flex;
-  gap: 1.25rem;
-}
-
-.footerLink {
-  font-size: 0.75rem;
-  color: var(--yellow);
-  opacity: 0.55;
-  text-decoration: none;
-}
-.footerLink:hover {
-  opacity: 0.9;
-}
-
-@media (max-width: 700px) {
-  .footerLinks {
-    gap: 1rem;
-  }
-}
 
 /* ── SELLER GUIDE ── */
 .guideHero {
@@ -9201,7 +9145,7 @@ body[data-wb-rail="collapsed"] .workbench {
 .buyerShell {
   display: grid;
   grid-template-columns: 13.5rem minmax(0, 1fr);
-  min-height: calc(100vh - 4.6rem);
+  min-height: calc(100vh - var(--site-header));
   background: var(--surface);
 }
 .buyerSide {
@@ -9209,7 +9153,7 @@ body[data-wb-rail="collapsed"] .workbench {
 }
 .buyerSideList {
   position: sticky;
-  top: 4.6rem;
+  top: var(--site-header);
   display: flex;
   flex-direction: column;
   padding: 1.5rem 0;
@@ -9317,7 +9261,7 @@ body[data-wb-rail="collapsed"] .workbench {
 .buyerChat {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 4.6rem);
+  min-height: calc(100vh - var(--site-header));
   padding-bottom: 1.5rem;
 }
 .buyerChatTurns {
@@ -9975,4 +9919,47 @@ body[data-wb-rail="collapsed"] .workbench {
   font-size: 0.8rem;
   letter-spacing: 0;
   vertical-align: 0.1em;
+}
+
+/* ── SITE FRAME ──
+   Every public page is drawn inside one frame (.siteFrame, app/(public)/layout.tsx),
+   the same one as Butter's site: the same width, the same two rails, and the
+   same left edge for the logo, every heading and the footer. A page lays out
+   inside the frame and never sets a width or a centre of its own. */
+@media (max-width: 720px) {
+  :root {
+    --site-pad: 1.25rem;
+    --site-header: 3.85rem;
+    --site-top: 6rem;
+  }
+}
+
+.siteFrame {
+  width: 100%;
+  max-width: var(--site-frame);
+  margin-inline: auto;
+  /* The rails are drawn outside the frame, so they take no width from it and
+     fall off the window's edges when there is no room beside it. */
+  box-shadow: calc(-1 * var(--hairline)) 0 0 var(--line), var(--hairline) 0 0 var(--line);
+  /* A short page still carries its rails down to the footer. */
+  min-height: calc(100svh - var(--site-header));
+}
+
+.siteFrame .marketTop,
+.siteFrame .marketplaceGrid,
+.siteFrame .formSection {
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: var(--site-pad);
+}
+
+/* The first line of a form page starts at the same height as on Butter's
+   site. There the header floats over the page; here it takes its own room. */
+.siteFrame .formSection {
+  padding-top: calc(var(--site-top) - var(--site-header));
+}
+
+/* Forms keep a readable measure, from the shared left edge. */
+.siteFrame .formSection > * {
+  max-width: 760px;
 }

@@ -12,15 +12,13 @@ export default async function MarketplaceNav() {
     verifyBuyerSession(),
   ]);
 
-  /* Rendered twice: in the wide header, and inside the mobile drawer.
-     Only one of the two is ever displayed. */
+  /* Rendered twice: as the header's cells, and as the rows of the menu a
+     narrow screen opens. Only one of the two is ever displayed. */
   const accountActions = (
     <>
       <Link href="/data-request" className="marketNavSellLink">
         Request data
       </Link>
-      {/* Seller-side entry point: a text link, not a button, so it reads as
-          a cross-audience aside rather than competing with the buyer CTAs. */}
       <a
         href={session ? appUrl("/") : loginUrl("/signup")}
         className="marketNavSellLink"
@@ -55,14 +53,14 @@ export default async function MarketplaceNav() {
 
   return (
     <header className="marketNavWrap">
+      {/* Ruled into cells as tall as the bar. See "The header as blocks" in
+          globals.css. */}
       <nav className="marketNav">
-        <MarketplaceMenu account={accountActions} />
-        <Link href="/" className="navLogo" aria-label="Butter — marketplace">
+        <Link href="/" className="navLogo" aria-label="Butter marketplace">
           Butter
         </Link>
-        {/* Holds the account actions to the right. */}
-        <div className="marketNavCapabilities" />
         <div className="marketNavActions">{accountActions}</div>
+        <MarketplaceMenu account={accountActions} />
       </nav>
       <SceneFilterBar />
     </header>

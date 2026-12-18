@@ -1,5 +1,12 @@
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "https://app.trybutter.ai").replace(/\/$/, "");
 
+/** Butter's own site: About, Butter Kit and the legal pages live there. */
+const MARKETING_URL = (process.env.NEXT_PUBLIC_MARKETING_URL ?? "https://trybutter.ai").replace(/\/$/, "");
+
+export function siteUrl(path = "/"): string {
+  return `${MARKETING_URL}${path}`;
+}
+
 /**
  * The seller login/signup and the workbench both live on app.trybutter.ai
  * (login isn't a separate subdomain) — this app is always a different
