@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import RoomMedia from "../../../components/sample-room/RoomMedia";
+import AgentPrompt from "../../../components/sample-room/AgentPrompt";
 import RecordingDocs from "../../../components/sample-room/RecordingDocs";
 import styles from "../../../components/sample-room/sample-room.module.css";
 import { requireBuyer } from "../../../../lib/buyer-portal";
@@ -9,7 +10,8 @@ import { getRoomDataset } from "../../../../lib/sample-room";
 import { cartRefs, requestedRefs } from "../../../../lib/cart";
 import { mayDownloadOriginals } from "../../../../lib/original-access";
 import { addToCartAction, removeFromCartAction, requestSampleAction } from "../../../actions/cart";
-import { hasRecordingDocs } from "../../../../lib/egocentric-docs";
+import { agentPrompt } from "../../../../lib/agent-prompt.mjs";
+import { hasRecordingDocs, RECORDING_DOCS, RECORDING_FILES, RECORDING_TREE } from "../../../../lib/egocentric-docs";
 import { clock, fileCount, playback } from "../../../../lib/sample-room-format";
 
 export const metadata: Metadata = {
@@ -47,6 +49,16 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
     ["Format", hasRecordingDocs(dataset.field) ? "" : dataset.format],
     ["In this sample", [fileCount(items.length), playback(dataset.lengthSeconds)].filter(Boolean).join(" · ")],
   ];
+
+  const prompt = agentPrompt({
+    dataset,
+    facts,
+    items: items.map((i) => ({ ...i, length: i.lengthSeconds !== null ? clock(i.lengthSeconds) : "" })),
+    originals,
+    schema: hasRecordingDocs(dataset.field)
+      ? { sections: RECORDING_DOCS, tree: RECORDING_TREE, files: RECORDING_FILES }
+      : null,
+  });
 
   return (
     <main className="buyerPage">
@@ -115,6 +127,8 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
             </div>
           ))}
       </dl>
+
+      <AgentPrompt prompt={prompt} />
 
       {items.length === 0 && <p className="wbEmpty">No sample yet.</p>}
 

@@ -241,6 +241,46 @@ a.row:focus-visible {
   margin: 0;
 }
 
+/* ── The prompt for the buyer's own agent ── */
+.agent {
+  margin: 1.9rem 0 0.75rem;
+  max-width: 62rem;
+}
+.agentHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.agentHead h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.agentPrompt {
+  display: block;
+  width: 100%;
+  margin: 0.8rem 0 0;
+  padding: 1rem 1.1rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: inherit;
+  background: var(--butter-yellow-soft);
+  border: 0;
+  border-radius: 0;
+  resize: vertical;
+}
+.agentPrompt:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.agentFailed {
+  font-size: 0.88rem;
+  margin: 0.6rem 0 0;
+}
+
 .files {
   list-style: none;
   margin: 0;
