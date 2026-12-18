@@ -224,14 +224,8 @@ a.row:focus-visible {
   border-bottom: var(--hairline) solid var(--line);
 }
 .facts > div {
-  padding: 1rem 2rem 1rem 0;
-  margin-right: 2rem;
-  border-right: var(--hairline) solid var(--line);
+  padding: 1rem 3rem 1rem 0;
   min-width: 9rem;
-}
-.facts > div:last-child {
-  border-right: 0;
-  margin-right: 0;
 }
 .facts dt {
   font-family: var(--font-mono);
@@ -380,6 +374,87 @@ a.row:focus-visible {
   display: block;
 }
 
+/* ── What a recording holds: ruled rows, a label and what it is ── */
+.docs {
+  margin: 3rem 0 0;
+  max-width: 62rem;
+}
+.docs h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 1.25rem;
+}
+.docPart {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  column-gap: 1.5rem;
+  padding: 1.25rem 0 1.75rem;
+  border-top: var(--hairline) solid var(--line);
+}
+.docPart h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0;
+}
+.docRows {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.docRows > div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  column-gap: 1.25rem;
+  padding: 0.5rem 0;
+  border-bottom: var(--hairline) solid var(--line-soft);
+}
+.docRows > div:first-child {
+  padding-top: 0;
+}
+.docRows > div:last-child {
+  border-bottom: 0;
+}
+.docRows dt {
+  opacity: 0.65;
+}
+.docRows dd {
+  margin: 0;
+}
+.tree {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  background: var(--butter-yellow-soft);
+}
+.docFile {
+  margin-top: 1.75rem;
+}
+.docFile h4 {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.docFile p {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  margin: 0.2rem 0 0.6rem;
+}
+.docFields > div {
+  grid-template-columns: 14rem minmax(0, 1fr);
+}
+.docFields dt {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  opacity: 1;
+  overflow-wrap: anywhere;
+}
+
 .empty {
   font-size: 0.95rem;
   opacity: 0.7;
@@ -416,5 +491,13 @@ a.row:focus-visible {
     grid-column: 1 / -1;
     grid-row: 2;
     margin-top: 0.5rem;
+  }
+  .docPart {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.9rem;
+  }
+  .docRows > div,
+  .docFields > div {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

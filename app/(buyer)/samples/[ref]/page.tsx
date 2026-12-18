@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import RoomMedia from "../../../components/sample-room/RoomMedia";
+import RecordingDocs from "../../../components/sample-room/RecordingDocs";
 import styles from "../../../components/sample-room/sample-room.module.css";
 import { requireBuyer } from "../../../../lib/buyer-portal";
 import { getRoomDataset } from "../../../../lib/sample-room";
 import { cartRefs, requestedRefs } from "../../../../lib/cart";
 import { mayDownloadOriginals } from "../../../../lib/original-access";
 import { addToCartAction, removeFromCartAction, requestSampleAction } from "../../../actions/cart";
+import { hasRecordingDocs } from "../../../../lib/egocentric-docs";
 import { clock, fileCount, playback } from "../../../../lib/sample-room-format";
 
 export const metadata: Metadata = {
@@ -147,6 +149,8 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
           ))}
         </ol>
       )}
+
+      {hasRecordingDocs(dataset.field) && <RecordingDocs />}
     </main>
   );
 }
