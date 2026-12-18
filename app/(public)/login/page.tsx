@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import AuthProviderButtons from "../components/auth/AuthProviderButtons";
-import BuyerLoginForm from "../components/BuyerLoginForm";
-import { verifyBuyerSession } from "../../lib/buyer-auth";
-import { isGoogleAuthConfigured } from "../../lib/auth/google";
-import { localPath, loginUrl } from "../../lib/urls";
+import AuthProviderButtons from "../../components/auth/AuthProviderButtons";
+import BuyerLoginForm from "../../components/BuyerLoginForm";
+import { verifyBuyerSession } from "../../../lib/buyer-auth";
+import { isGoogleAuthConfigured } from "../../../lib/auth/google";
+import { localPath, loginUrl } from "../../../lib/urls";
 
 export const metadata: Metadata = {
   title: "Log in",

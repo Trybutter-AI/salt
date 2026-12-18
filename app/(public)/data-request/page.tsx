@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import DataRequestForm from "../components/data-request/DataRequestForm";
-import { startFrom } from "../../lib/data-request-fields";
+import DataRequestForm from "../../components/data-request/DataRequestForm";
+import { startFrom } from "../../../lib/data-request-fields";
 
 export const metadata: Metadata = {
   title: "Request data",

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import BuyerInterestForm from "../components/BuyerInterestForm";
+import BuyerInterestForm from "../../components/BuyerInterestForm";
 
 export const metadata: Metadata = {
   title: "Request buyer access",

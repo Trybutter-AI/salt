@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { verifyBuyerSession } from "../lib/buyer-auth";
-import { BUSINESSES, SCENE_TYPES, TOTALS } from "../lib/businesses";
-import BusinessCard from "./components/BusinessCard";
+import { verifyBuyerSession } from "../../lib/buyer-auth";
+import { BUSINESSES, SCENE_TYPES, TOTALS } from "../../lib/businesses";
+import BusinessCard from "../components/BusinessCard";
 
 export const metadata: Metadata = {
   title: "Marketplace",
