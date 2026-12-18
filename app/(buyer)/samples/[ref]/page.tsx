@@ -41,9 +41,10 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
   const listed = items.filter((i) => i.kind === "audio");
   const shown = items.filter((i) => i.kind !== "audio");
   const facts: [string, string][] = [
-    ["On hand", dataset.onHand],
+    ["OTS quantity", dataset.onHand],
     ["Geography", dataset.geography],
-    ["Format", dataset.format],
+    /* The data schema says this, and more, where there is one. */
+    ["Format", hasRecordingDocs(dataset.field) ? "" : dataset.format],
     ["In this sample", [fileCount(items.length), playback(dataset.lengthSeconds)].filter(Boolean).join(" · ")],
   ];
 

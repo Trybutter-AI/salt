@@ -31,7 +31,7 @@ export default function DataRows({ rows }: { rows: DataRow[] }) {
         <tr>
           <th scope="col">Data</th>
           <th scope="col">Detail</th>
-          <th scope="col">Amount</th>
+          <th scope="col">OTS quantity</th>
           <th scope="col">Format</th>
           {two && <th scope="col" />}
           <th scope="col" />
