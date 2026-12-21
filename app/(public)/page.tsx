@@ -6,7 +6,7 @@ import BusinessCard from "../components/BusinessCard";
 
 export const metadata: Metadata = {
   title: "Marketplace",
-  description: "Small and medium businesses that record real work on commission.",
+  description: "Businesses that record real work on commission.",
   alternates: { canonical: "/" },
 };
 
