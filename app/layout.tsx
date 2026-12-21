@@ -12,7 +12,7 @@ const inter = Inter({
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://marketplace.trybutter.ai";
 
-const DESCRIPTION = "Small and medium businesses that record real work on commission.";
+const DESCRIPTION = "Businesses that record real work on commission.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

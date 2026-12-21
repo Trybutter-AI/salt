@@ -29,7 +29,7 @@ const POINTS = [
   },
   {
     title: "Direct to data collectors",
-    text: "Footage comes straight from the small businesses and workers who record it.",
+    text: "Footage comes straight from the businesses and workers who record it.",
   },
   {
     title: "Data provenance",
