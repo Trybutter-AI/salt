@@ -26,6 +26,7 @@ export async function askAction(history: unknown): Promise<AskResult> {
     company === null || !PAYMENT_OPEN ? null : countDue(company),
   ]);
   const state: BuyerState = {
+    buyerId: company,
     saved: saved.size,
     hasCompany: company !== null,
     agreements: agreements.length,

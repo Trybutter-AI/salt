@@ -8,7 +8,9 @@ import {
   cleanDraft,
   type OrderDraft,
 } from "./order-terms.mjs";
-import { searchIndex, type SearchResult } from "./search";
+import { searchMarket } from "./market-search.mjs";
+import { marketBook } from "./orders";
+import { searchIndex, searchTerms, type SearchResult } from "./search";
 
 /**
  * The Get started chat: a buyer says what they want, and Claude searches the
@@ -16,10 +18,14 @@ import { searchIndex, type SearchResult } from "./search";
  *
  * The loop runs here, in the request, on the Messages API. Its tools read
  * this app's own database under the buyer's session, so there is nothing for
- * a hosted sandbox to do. Claude has two tools for that: `search_data`, which
+ * a hosted sandbox to do. Claude has two tools for the data: `search_data`, which
  * retrieves from the data index (`searchIndex`), and `show_datasets`, which names the results to draw under
  * its reply. It can only show a dataset a search in this turn returned, so
  * it cannot invent one.
+ *
+ * `search_market` looks through the open market the same way, by scene,
+ * country, region, rig and price (`lib/market-search.mjs`). It reads the book
+ * the Market page shows, under the buyer's own account.
  *
  * An account with a company gets one more, for in the wild orders (footage
  * recorded for the buyer). `start_wild_order` brings up the order's cards in
@@ -30,13 +36,16 @@ import { searchIndex, type SearchResult } from "./search";
  * last card.
  *
  * With no `ANTHROPIC_API_KEY` the chat still answers: it searches for the
- * buyer's words and shows what matched, without the guidance.
+ * buyer's words, in the index and on the market, and says what matched,
+ * without the guidance.
  */
 
 export type ChatTurn = { role: "user" | "assistant"; text: string; refs?: string[] };
 
 /** What the agent is told about where this buyer stands, so it can say what comes next. */
 export type BuyerState = {
+  /** Whose own lines the market marks. Null with no company. */
+  buyerId: number | null;
   saved: number;
   hasCompany: boolean;
   agreements: number;
@@ -68,7 +77,8 @@ How it works here, in order:
 5. Payment. Butter arranges payment with them directly once delivery is agreed. There is no payment page in the app; do not send them to one.
 
 Rules:
-- State only what a search returned. Do not invent datasets, hours, prices, dates or terms. Butter quotes prices after a request; you never do.
+- State only what a search returned. Do not invent datasets, hours, prices, dates or terms. Butter quotes prices for datasets after a request; you never do.
+- When they ask what is on the market, or about scenes, countries, regions, rigs or prices there, call search_market. off_the_shelf is recorded footage for sale and bids for it; wild is what buyers are paying to have recorded. Give the totals and prices it returns in a sentence or two, and point them to the Market page, where the same names are filters. It is open demand and supply, so never offer an in the wild line as data they can have now. Say nothing about who posted a line.
 - Never say or guess who supplies a dataset.
 - In the wild orders are footage Butter has recorded for the buyer, by working people in real workplaces. If nothing in the index fits, or they want footage recorded for them, say so in a sentence and call start_wild_order. It brings up the order as cards in this chat, one step at a time: scenes, where, the hardware rig, the rights, then the hours. Tick only what they have already told you; leave the rest empty. The cards ask every question, so do not ask those questions yourself or list the choices in text. While the cards are up the buyer answers them and cannot write to you; Back on a card changes an answer. The order carries their bid per delivered hour, which they type themselves; never suggest a price. Butter's fee is added on top of the bid, and the cards show the fee and what they pay. The buyer sends the order from the last card. An owner's or admin's order goes on the market at once; a member's waits for one of them to accept it. Its page under Orders then shows matching, collection and delivery as they happen, and Market shows footage sold off the shelf and the open in the wild orders.
 - An account with no company yet has no order tools: send it to the Request data form at /data-request.
@@ -102,6 +112,31 @@ const TOOLS: Anthropic.Tool[] = [
     strict: true,
   },
 ];
+
+/* Every field is there in every call, empty when the buyer did not say. */
+const word = (description: string) => ({ type: "string", description: `${description} Empty for any.` });
+const price = (description: string) => ({ type: "number", description: `${description} 0 for any.` });
+const MARKET_TOOL: Anthropic.Tool = {
+  name: "search_market",
+  description:
+    "Search the open market by scene, country, region, hardware rig and price. Everything asked for must hold. Returns how many lines match, their hours, the scenes, countries, regions and rigs on them with the hours under each, and the first lines. When nothing matches it returns the names the market does have.",
+  input_schema: {
+    type: "object",
+    properties: {
+      kind: { type: "string", enum: ["off_the_shelf", "wild"], description: "off_the_shelf is footage already recorded; wild is footage to be recorded." },
+      scene: word("Such as Hair salons. Part of the name will do."),
+      country: word("The country's name, such as Brazil."),
+      region: word("Such as Latin America."),
+      rig: word("Such as Phone or UMI."),
+      words: word("Words to find in any of those names."),
+      min_price: price("The least a buyer pays per hour, in US dollars, fee included."),
+      max_price: price("The most a buyer pays per hour, in US dollars, fee included."),
+    },
+    required: ["kind", "scene", "country", "region", "rig", "words", "min_price", "max_price"],
+    additionalProperties: false,
+  },
+  strict: true,
+};
 
 const ids = (options: { id: string }[]) => options.map((o) => o.id);
 const ORDER_TOOLS: Anthropic.Tool[] = [
@@ -159,12 +194,30 @@ const forModel = (d: SearchResult) => ({
   retrieved: d.passages,
 });
 
+/** What the open market has for these words, in a sentence, or "" when no line has them all. */
+async function marketAnswer(asked: string, state: BuyerState): Promise<string> {
+  const words = searchTerms(asked).map((term) => term.replace(":*", "")).join(" ");
+  if (!words) return "";
+  const book = await marketBook(state.buyerId);
+  const count = (n: number) => n.toLocaleString("en-US");
+  const shelf = searchMarket(book, { kind: "off_the_shelf", words });
+  const wild = searchMarket(book, { kind: "wild", words });
+  return [
+    shelf.matched > 0 ? `Off the shelf on the Market page matches: ${count(shelf.matched)}, ${count(shelf.hours)} hours.` : "",
+    wild.matched > 0 ? `In the wild orders open for that: ${count(wild.matched)}, ${count(wild.hours)} hours.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** No model: search for the buyer's own words and show what matched, or bring up an order when nothing does. */
 async function plainAnswer(history: ChatTurn[], state: BuyerState): Promise<AgentReply> {
-  const datasets = (await searchIndex(history[history.length - 1].text)).slice(0, MAX_SHOWN);
-  if (datasets.length > 0) return { text: "Here is what matches. Save the ones you want, then send them from the Sample room.", datasets };
-  if (!state.hasCompany) return { text: "Nothing in the index matches that. Butter also records data on request: use Request data at the top of the page.", datasets };
-  return { text: "Nothing in the index matches that. Butter can record it for you in the wild.", datasets, order: { draft: cleanDraft({}), step: "scenes" } };
+  const asked = history[history.length - 1].text;
+  const [hits, market] = await Promise.all([searchIndex(asked), marketAnswer(asked, state)]);
+  const datasets = hits.slice(0, MAX_SHOWN);
+  if (datasets.length > 0) return { text: `Here is what matches. Save the ones you want, then send them from the Sample room. ${market}`.trim(), datasets };
+  if (!state.hasCompany) return { text: `Nothing in the index matches that. Butter also records data on request: use Request data at the top of the page. ${market}`.trim(), datasets };
+  return { text: `Nothing in the index matches that. Butter can record it for you in the wild. ${market}`.trim(), datasets, order: { draft: cleanDraft({}), step: "scenes" } };
 }
 
 /** Trims what a browser sent to what the model should be given. */
@@ -195,7 +248,7 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
   let shown: string[] = [];
   /* The order card to bring up, if a tool asked for one this turn. */
   let order: AgentReply["order"];
-  const tools = state.hasCompany ? [...TOOLS, ...ORDER_TOOLS] : TOOLS;
+  const tools = [...TOOLS, MARKET_TOOL, ...(state.hasCompany ? ORDER_TOOLS : [])];
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const response = await client.beta.messages.create({
@@ -232,6 +285,9 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
         const hits = (await searchIndex(input.query.slice(0, 200))).slice(0, 20);
         for (const hit of hits) found.set(hit.ref, hit);
         results.push({ type: "tool_result", tool_use_id: call.id, content: JSON.stringify(hits.map(forModel)) });
+      } else if (call.name === "search_market") {
+        const found = searchMarket(await marketBook(state.buyerId), call.input as Record<string, unknown>);
+        results.push({ type: "tool_result", tool_use_id: call.id, content: JSON.stringify(found) });
       } else if (call.name === "show_datasets" && Array.isArray(input.refs)) {
         const refs = input.refs.filter((r): r is string => typeof r === "string");
         shown = [...new Set(refs.filter((ref) => found.has(ref)))].slice(0, MAX_SHOWN);

@@ -85,7 +85,8 @@ what the next step is: save, request, agree a SOW, set up delivery, pay.
 Nothing public links to it and it is not in the sitemap.
 
 The loop is `lib/agent.ts`, run inside the request on the Messages API
-(`ANTHROPIC_API_KEY`, model `claude-opus-5-5`). Claude has two tools.
+(`ANTHROPIC_API_KEY`, model `claude-opus-5-5`). Claude has two tools
+for the data.
 `search_data` is `searchIndex`. `show_datasets` names the results to draw,
 and only a dataset a search in the same turn returned can be shown, so a
 reply cannot carry one that does not exist. The prompt tells it to state
@@ -94,10 +95,16 @@ source; the last of those it could not do anyway, since sources are not read.
 It is also told where the buyer stands (how many saved, whether a delivery
 destination is set, payments due) so it can say what comes next.
 
+`search_market` is a third: the open market by scene, country, region, rig and
+price (`lib/market-search.mjs`), read live from the book the Market page shows.
+The names it searches are the ones on the lines, so a country or scene an order
+types in is found with nothing to add. The seller app has the same search as
+`GET /api/v1/workspaces/{id}/market`.
+
 The conversation is kept in the browser tab and sent whole with each
 question, as text; who is asking comes from the session. With no
 `ANTHROPIC_API_KEY` the chat still answers, by searching for the buyer's own
-words and showing what matched.
+words in the index and on the market, and showing what matched.
 
 The data index is `sample_index`: one entry for every dataset in the sample
 room and one for every sample file under it, each holding the passage Claude
