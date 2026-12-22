@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_FILTERS, anyFilter, expiryTimes, passes, present } from "../lib/market-filter.mjs";
+import { NO_FILTERS, anyFilter, expiryTimes, passes, present, typedScenes, unlisted } from "../lib/market-filter.mjs";
 
 const line = {
 centsPerHour: 250,
@@ -55,6 +55,17 @@ test("narrows by side and time, and all filters together", () => {
 test("offers only the choices some line names", () => {
   const options = [{ id: "food" }, { id: "auto" }, { id: "retail" }];
   assert.deepEqual(present(options, [["retail"], ["food", "other"]]), [{ id: "food" }, { id: "retail" }]);
+});
+
+test("matches a typed scene and a country, and offers both", () => {
+  const typed = { ...line, scenes: ["food"], otherScene: "Event venues, Hair salons", regions: ["Peru", "latin_america"] };
+  assert.equal(passes(typed, withFilters({ scene: "Hair salons", country: "Peru", region: "latin_america" }), shown), true);
+  assert.equal(passes(typed, withFilters({ scene: "Agriculture" }), shown), false);
+  assert.equal(passes(typed, withFilters({ country: "Chile" }), shown), false);
+  assert.equal(passes({ ...line, regions: [] }, withFilters({ country: "Chile" }), shown), true);
+  assert.deepEqual(unlisted([{ id: "latin_america" }], [["Peru", "latin_america"], ["Chile"], ["Peru"]]).map((o) => o.name), ["Chile", "Peru"]);
+  assert.deepEqual(typedScenes(" Event venues, ,Hair salons"), ["Event venues", "Hair salons"]);
+  assert.deepEqual(typedScenes(), []);
 });
 
 test("widens expiry choices: today is also within a week and a month", () => {
