@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import NdaForm from "../../../components/buyer/NdaForm";
 import { storedName } from "../../../../lib/account";
 import { requireBuyer } from "../../../../lib/buyer-portal";
 import { day } from "../../../../lib/format";
-import { signedNda } from "../../../../lib/nda";
+import { roomOpen, signedNda } from "../../../../lib/nda";
 import { NDA_VERSION, ndaText } from "../../../../lib/nda-text.mjs";
 import { localPath } from "../../../../lib/urls";
 
@@ -18,6 +19,8 @@ export default async function NdaPage({ searchParams }: { searchParams: Promise<
   const { next } = await searchParams;
   const buyer = await requireBuyer("/samples/nda");
   const [signed, name] = await Promise.all([signedNda(buyer.memberId), storedName(buyer.memberId)]);
+  /* Nothing to sign when Butter already holds the company's NDA. */
+  if (!signed && (await roomOpen(buyer.memberId, buyer.buyerId))) redirect(localPath(next, "/samples"));
   const [, , ...paragraphs] = (signed?.agreement ?? ndaText()).split("\n\n");
 
   return (
