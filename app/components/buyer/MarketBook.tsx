@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
 import type { OrderView } from "./OrderViews";
 import { MARKET_TIMEFRAMES, ORDER_REGIONS, ORDER_RIGS, ORDER_SCENES, dayName, listed, rightsAsked } from "../../../lib/order-terms.mjs";
-import { EXPIRY_TIMES, NO_FILTERS, anyFilter, expiryTimes, passes, present, type MarketFilters } from "../../../lib/market-filter.mjs";
+import { EXPIRY_TIMES, NO_FILTERS, anyFilter, expiryTimes, passes, present, typedScenes, unlisted, type MarketFilters } from "../../../lib/market-filter.mjs";
 
 export type MarketLine = {
   id: number;
@@ -94,7 +94,7 @@ function List<L extends MarketLine>({
   const fallsUnder = (line: L) => timesOf?.(line) ?? [];
   const timesShown = new Set(all.flatMap(fallsUnder));
   const lines = times ? all.filter((line) => passes(line, filters, { side: sideOf?.(line), times: fallsUnder(line) })) : all;
-  const pick = (key: "side" | "scene" | "region" | "rig" | "time", name: string, options: { id: string; name: string }[]) => (
+  const pick = (key: "side" | "scene" | "region" | "country" | "rig" | "time", name: string, options: { id: string; name: string }[]) => (
     <select className="formInput formSelect" aria-label={name} value={filters[key]} onChange={set(key)}>
       <option value="">{name}</option>
       {options.map((option) => (
@@ -104,6 +104,14 @@ function List<L extends MarketLine>({
       ))}
     </select>
   );
+  /* Scenes, countries and rigs an order names in its own words are choices too. */
+  const scenes = [
+    ...present(ORDER_SCENES, all.map((line) => line.scenes)),
+    ...unlisted(ORDER_SCENES, all.map((line) => typedScenes(line.otherScene))),
+  ];
+  const countries = unlisted(ORDER_REGIONS, all.map((line) => line.regions));
+  const rigsNamed = all.map((line) => line.rigs);
+  const rigs = [...present(ORDER_RIGS, rigsNamed), ...unlisted(ORDER_RIGS, rigsNamed)];
   const typed = (key: "minPrice" | "maxPrice" | "minHours" | "maxHours", name: string) => (
     <input
       className="formInput"
@@ -127,9 +135,10 @@ function List<L extends MarketLine>({
         {typed("maxPrice", "Max price")}
         {typed("minHours", "Min hours")}
         {typed("maxHours", "Max hours")}
-        {pick("scene", "Scenes", present(ORDER_SCENES, all.map((line) => line.scenes)))}
+        {pick("scene", "Scenes", scenes)}
         {pick("region", "Region", present(ORDER_REGIONS, all.map((line) => line.regions)))}
-        {pick("rig", "Rig", present(ORDER_RIGS, all.map((line) => line.rigs)))}
+        {countries.length > 0 && pick("country", "Country", countries)}
+        {pick("rig", "Rig", rigs)}
         {pick("time", time, times.filter((t) => timesShown.has(t)).map((t) => ({ id: t, name: t })))}
         {anyFilter(filters) && (
           <button type="button" className="formLinkBtn" onClick={() => setFilters(NO_FILTERS)}>
