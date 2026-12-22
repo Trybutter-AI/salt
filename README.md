@@ -141,6 +141,13 @@ Butter turns it on through `POST /api/admin/buyer-members` with
 `{ "originals": { "company": "...", "refs": ["BTR-001"] } }`, and off again
 with `"revoke": true`. What the room shows stays stamped either way.
 
+A dataset with a row in `sample_room_recordings` also offers one full
+recording, every file it came with, as a .tar (`/samples/[ref]/recording`), to
+the same accounts. `scripts/pack-recording.mjs` makes the .tar in the bucket.
+
+An account in `buyer_nda_on_file` signed an NDA with Butter elsewhere, so its
+members open the sample room without signing there.
+
 ### Sample room
 
 `/samples` is the buyer's own room: the datasets they kept with the Save

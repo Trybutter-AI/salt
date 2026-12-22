@@ -7,7 +7,8 @@ import { NDA_VERSION, ndaText } from "./nda-text.mjs";
 
 /**
  * Who has signed the mutual NDA. The sample room, its pages and every file
- * in it, opens to a person only once they have signed the current version.
+ * in it, opens to a person only once they have signed the current version, or
+ * when Butter already holds their company's NDA.
  */
 
 export type SignedNda = { agreement: string; signedAt: Date };
@@ -20,6 +21,18 @@ export const signedNda = cache(async (memberId: number): Promise<SignedNda | nul
     WHERE member_id = ${memberId} AND version = ${NDA_VERSION}
   `;
   return row ?? null;
+});
+
+/**
+ * Whether the sample room is open to this person: they signed here, or their
+ * company's NDA was signed with Butter outside the marketplace
+ * (`buyer_nda_on_file`), which covers everyone on the account.
+ */
+export const roomOpen = cache(async (memberId: number, buyerId: number | null): Promise<boolean> => {
+  if (await signedNda(memberId)) return true;
+  if (!sql || buyerId === null) return false;
+  const [row] = await sql`SELECT 1 FROM buyer_nda_on_file WHERE buyer_id = ${buyerId}`;
+  return Boolean(row);
 });
 
 /** Records a signature. Signing twice keeps the first. */

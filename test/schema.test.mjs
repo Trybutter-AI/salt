@@ -89,6 +89,7 @@ test("applies to an empty database", async () => {
     "buyer_delivery_endpoints",
     "buyer_interest",
     "buyer_members",
+    "buyer_nda_on_file",
     "buyer_nda_signatures",
     "buyer_order_delivery_endpoints",
     "buyer_order_work",
@@ -99,6 +100,7 @@ test("applies to an empty database", async () => {
     "buyers",
     "sample_index",
     "sample_index_state",
+    "sample_room_recordings",
     "schema_migrations",
   ]);
 });
@@ -1008,6 +1010,26 @@ test("an NDA is signed once per person per version, and kept", async () => {
   await assert.rejects(sql`DELETE FROM buyer_members WHERE id = ${ana}`, /foreign key/);
 });
 
+/** Mirrors `roomOpen` in lib/nda.ts. */
+test("an NDA on file opens the room for that account and no other", async () => {
+  await migrate();
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM buyer_nda_on_file`;
+  assert.equal(n, 0, "nobody by default");
+  const source = await readFile(path.join(ROOT, "lib", "nda.ts"), "utf8");
+  assert.match(source, /buyerId === null\) return false;/, "a person with no account always signs");
+  assert.match(source, /FROM buyer_nda_on_file WHERE buyer_id = \$\{buyerId\}/);
+});
+
+test("a full recording is linked only after access is checked", async () => {
+  await migrate();
+  const rows = await sql`SELECT object_key, filename, files FROM sample_room_recordings`;
+  assert.equal(rows.length, 6);
+  assert.ok(rows.every((r) => r.files === 14 && r.object_key.startsWith("emea/sample-room/") && r.object_key.endsWith(`/${r.filename}`)));
+  const route = await readFile(path.join(ROOT, "app", "(buyer)", "samples", "[ref]", "recording", "route.ts"), "utf8");
+  const allowed = route.indexOf("if (!(await mayDownloadOriginals(buyer, ref))) return gone();");
+  assert.ok(allowed > 0 && allowed < route.indexOf("createPresignedDownloadUrl(recording"));
+});
+
 /** Every way into the sample room checks the NDA before it reads anything. */
 test("nothing in the sample room opens before the NDA is signed", async () => {
   const room = path.join(ROOT, "app", "(buyer)", "samples");
@@ -1016,9 +1038,9 @@ test("nothing in the sample room opens before the NDA is signed", async () => {
     assert.match(source, /await requireRoom\(/, page);
     assert.doesNotMatch(source, /requireBuyer/, page);
   }
-  for (const route of ["[ref]/originals/route.ts", "[ref]/pdf/route.ts", "media/[id]/route.ts"]) {
+  for (const route of ["[ref]/originals/route.ts", "[ref]/recording/route.ts", "[ref]/pdf/route.ts", "media/[id]/route.ts"]) {
     const source = await readFile(path.join(room, route), "utf8");
-    const guard = source.indexOf("!(await signedNda(buyer.memberId))) return gone();");
+    const guard = source.indexOf("!(await roomOpen(buyer.memberId, buyer.buyerId))) return gone();");
     assert.ok(guard > 0 && guard < source.indexOf("await params"), route);
   }
 });

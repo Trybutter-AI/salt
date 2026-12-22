@@ -13,6 +13,11 @@ export function playback(seconds: number): string {
   return `${Math.round(seconds / 360) / 10} h`;
 }
 
+/** A download's size: "474 MB", "4.6 GB". */
+export function fileSize(bytes: number): string {
+  return bytes < 1e9 ? `${Math.max(1, Math.round(bytes / 1e6))} MB` : `${(bytes / 1e9).toFixed(1)} GB`;
+}
+
 export function fileCount(files: number): string {
   return files === 1 ? "1 file" : `${files} files`;
 }

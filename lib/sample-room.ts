@@ -107,6 +107,19 @@ export async function listRoomPictures(rawRef: string): Promise<{ title: string;
   `;
 }
 
+export type FullRecording = { objectKey: string; filename: string; files: number; sizeBytes: number };
+
+/** The .tar of everything one of a dataset's recordings came with, or null where there is none. */
+export async function getFullRecording(rawRef: string): Promise<FullRecording | null> {
+  const ref = rawRef.trim().toUpperCase();
+  if (!sql || !REF_RE.test(ref)) return null;
+  const [row] = await sql<(Omit<FullRecording, "sizeBytes"> & { sizeBytes: string })[]>`
+    SELECT object_key AS "objectKey", filename, files, size_bytes AS "sizeBytes"
+    FROM sample_room_recordings WHERE dataset_ref = ${ref}
+  `;
+  return row ? { ...row, sizeBytes: Number(row.sizeBytes) } : null;
+}
+
 /** Every file of a dataset in the order shown, for the download of its originals. */
 export async function listRoomFiles(rawRef: string): Promise<{ filename: string; objectKey: string; sizeBytes: number | null }[]> {
   const ref = rawRef.trim().toUpperCase();

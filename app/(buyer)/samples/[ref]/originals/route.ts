@@ -5,7 +5,7 @@ import { verifyBuyerSession } from "../../../../../lib/buyer-auth";
 import { emailDomain } from "../../../../../lib/auth/kyb";
 import { mayDownloadOriginals } from "../../../../../lib/original-access";
 import { zipStream } from "../../../../../lib/original-zip.mjs";
-import { signedNda } from "../../../../../lib/nda";
+import { roomOpen } from "../../../../../lib/nda";
 import { captureServerEvent } from "../../../../../lib/posthog-server";
 import { getRoomDataset, listRoomFiles } from "../../../../../lib/sample-room";
 import { createPresignedDownloadUrl, isStorageConfigured } from "../../../../../lib/storage";
@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ref
   const gone = () => new NextResponse(null, { status: 404, headers: NO_STORE });
 
   const buyer = await verifyBuyerSession();
-  if (!buyer || !(await signedNda(buyer.memberId))) return gone();
+  if (!buyer || !(await roomOpen(buyer.memberId, buyer.buyerId))) return gone();
 
   const { ref } = await params;
   const found = await getRoomDataset(ref);

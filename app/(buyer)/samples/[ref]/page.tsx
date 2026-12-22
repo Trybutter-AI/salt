@@ -5,12 +5,12 @@ import RoomMedia from "../../../components/sample-room/RoomMedia";
 import RecordingDocs from "../../../components/sample-room/RecordingDocs";
 import styles from "../../../components/sample-room/sample-room.module.css";
 import { requireRoom } from "../../../../lib/buyer-portal";
-import { getRoomDataset } from "../../../../lib/sample-room";
+import { getFullRecording, getRoomDataset } from "../../../../lib/sample-room";
 import { cartRefs, requestedRefs } from "../../../../lib/cart";
 import { mayDownloadOriginals } from "../../../../lib/original-access";
 import { addToCartAction, removeFromCartAction, requestSampleAction } from "../../../actions/cart";
 import { hasRecordingDocs } from "../../../../lib/egocentric-docs";
-import { clock, fileCount, playback } from "../../../../lib/sample-room-format";
+import { clock, fileCount, fileSize, playback } from "../../../../lib/sample-room-format";
 
 export const metadata: Metadata = {
   title: "Sample room",
@@ -37,6 +37,8 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
   const viewer = buyer.email;
   const pictures = items.filter((i) => i.kind === "image").length;
   const originals = items.length > 0 && (await mayDownloadOriginals(buyer, dataset.ref));
+
+  const recording = originals ? await getFullRecording(dataset.ref) : null;
 
   const listed = items.filter((i) => i.kind === "audio");
   const shown = items.filter((i) => i.kind !== "audio");
@@ -97,9 +99,14 @@ export default async function SampleDatasetPage({ params }: { params: Promise<{ 
               Download PDF
             </a>
           )}
+          {recording && (
+            <a href={`/samples/${encodeURIComponent(dataset.ref)}/recording`} download className={styles.link}>
+              Download all {fileCount(recording.files)} ({fileSize(recording.sizeBytes)})
+            </a>
+          )}
           {originals && (
             <a href={`/samples/${encodeURIComponent(dataset.ref)}/originals`} download className={styles.link}>
-              Download originals
+              {recording ? "Download preview video" : "Download originals"}
             </a>
           )}
         </p>
