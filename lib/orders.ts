@@ -175,7 +175,8 @@ export async function orderMatchedPrice(orderIds: number[]): Promise<Map<number,
 
 /** The market's open book, without names. */
 export async function marketBook(buyerId: number | null) {
-  if (!sql) return { bids: [], asks: [] };
+  /* Someone with no company account is here for the sample room: no lines, so no prices. */
+  if (!sql || buyerId === null) return { bids: [], asks: [] };
   return readBook(sql, buyerId);
 }
 

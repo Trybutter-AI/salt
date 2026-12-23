@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import MarketBook from "../../components/buyer/MarketBook";
 import OrderViews, { viewOf } from "../../components/buyer/OrderViews";
 import LiveRefresh from "../../components/buyer/LiveRefresh";
@@ -12,10 +13,12 @@ export const dynamic = "force-dynamic";
  * The market, without names, one list at a time. Off the shelf: asks and
  * bids for footage already recorded. In the wild: the open orders buyers
  * have put a price on for footage recorded for them. New orders start from
- * Orders; this page only looks.
+ * Orders; this page only looks. It is for company accounts: someone with only
+ * the sample room is sent there.
  */
 export default async function MarketPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
   const buyer = await requireBuyer("/market");
+  if (buyer.buyerId === null) redirect("/samples");
   const view = viewOf((await searchParams).view);
   const book = await marketBook(buyer.buyerId);
 

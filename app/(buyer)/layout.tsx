@@ -23,7 +23,7 @@ export default async function BuyerAppLayout({ children }: { children: React.Rea
 
   return (
     <div className="buyerShell">
-      <BuyerSidebar saved={saved} quoted={quoted} due={due} />
+      <BuyerSidebar saved={saved} quoted={quoted} due={due} market={buyer.buyerId !== null} />
       <div className="buyerMain">{children}</div>
     </div>
   );
