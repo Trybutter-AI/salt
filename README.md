@@ -395,12 +395,46 @@ proxy would hold a connection open for the length of the video and break
 seeking. The signed URL never reaches the HTML, so what is in the markup is a
 path that re-checks the session on every hit.
 
+## Jia
+
+Jia is the assistant Butter's own people loop into pricing conversations with
+buyers and sellers. They forward an email thread to any address at
+`JIA_EMAIL_DOMAIN` (`assistant.trybutter.ai`), or send it to Jia's WhatsApp
+number. Jia answers only the person who wrote to it, never a buyer or seller.
+
+- `POST /api/jia/email` is Resend's `email.received` webhook, checked against
+  `RESEND_WEBHOOK_SECRET`. The sender must be on `JIA_OWNERS` and the email must
+  have passed DMARC.
+- `POST /api/jia/whatsapp` is Twilio's incoming-message webhook, checked
+  against `TWILIO_AUTH_TOKEN`. The number must be on `JIA_OWNERS`.
+
+Anyone not on the list gets no answer. Both routes answer the webhook at once
+and do the reading after, since a thread takes longer than a webhook waits.
+
+The reading is the agent service's (`butter-agent`, `POST /v1/jia`, a LangChain
+agent). `lib/jia.ts` sends it the thread with the market's open lines, the
+buyer accounts, the sample room's datasets and the prices recorded so far, and
+carries out what it answers:
+
+- Every price somebody named is written to the price book, `jia_prices`: a
+  buyer's bid or a seller's ask, off the shelf or in the wild.
+- An order a buyer asked for and agreed is kept as a proposal
+  (`jia_proposals`). When the person answers yes in a later message, it is
+  placed on the buyer's account the way an owner places one, so it is on the
+  Market in both apps. A buyer with no account, or nobody on it, stays a
+  recorded price.
+- A sample room is proposed the same way. On yes, the buyer's address is let
+  in and the datasets are put in their room.
+
+`jia_messages` keeps every message and answer. The settings are under "Jia" in
+`.env.example`.
+
 ## Database
 
 This app owns `buyer_interest`, `buyer_members`, `buyer_sessions`,
 `buyer_cart_items`, `buyer_cart_requests`, `buyer_delivery_endpoints`,
-`buyer_payments`, `buyer_orders`, `buyer_order_work`, `sample_index` and
-`sample_index_state`, and
+`buyer_payments`, `buyer_orders`, `buyer_order_work`, `sample_index`,
+`sample_index_state`, `jia_messages`, `jia_prices` and `jia_proposals`, and
 shares `buyers` with the seller app.
 It also reads `providers`, `provider_sessions`, `listings`, the sample room's
 `sample_room_datasets` and `sample_room_items`, `contracts` and
