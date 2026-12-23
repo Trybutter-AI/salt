@@ -1,30 +1,37 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { payAction } from "../../actions/payment";
+import { addMethodAction, payAction, removeMethodAction } from "../../actions/payment";
+import { canManage } from "../../../lib/buyer-roles.mjs";
 import { requireBuyer } from "../../../lib/buyer-portal";
 import { notFound } from "next/navigation";
-import { canTakePayment, listPayments, money, PAYMENT_OPEN, settleReturn } from "../../../lib/payments";
+import { canTakePayment, listPayments, money, PAYMENT_OPEN, saveMethodReturn, savedMethod, settleReturn } from "../../../lib/payments";
 import { day } from "../../../lib/format";
 
 export const metadata: Metadata = { title: "Payment", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 /**
- * What the buyer's company owes Butter for delivery, and what it has paid.
- * Paying happens on Stripe's page; coming back with `?session=` has the
- * session read from Stripe before the list is drawn.
+ * The payment method the buyer's company has saved, what it owes Butter for
+ * delivery, and what it has paid. With a method saved each amount is charged
+ * to it as Butter raises it, so Due holds only what was raised before there
+ * was one and what a charge failed on. Saving and paying happen on Stripe's
+ * pages; coming back with `?session=` or `?method=` has that session read
+ * from Stripe before the page is drawn.
  */
 export default async function PaymentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ session?: string | string[]; failed?: string | string[] }>;
+  searchParams: Promise<{ session?: string | string[]; method?: string | string[]; failed?: string | string[] }>;
 }) {
   if (!PAYMENT_OPEN) notFound();
   const buyer = await requireBuyer("/payment");
-  const { session, failed } = await searchParams;
+  const { session, method: methodSession, failed } = await searchParams;
   if (buyer.buyerId !== null && typeof session === "string") await settleReturn(buyer.buyerId, session);
+  if (buyer.buyerId !== null && typeof methodSession === "string") await saveMethodReturn(buyer.buyerId, methodSession);
 
-  const payments = buyer.buyerId === null ? [] : await listPayments(buyer.buyerId);
+  const [payments, method] =
+    buyer.buyerId === null ? [[], null] : await Promise.all([listPayments(buyer.buyerId), savedMethod(buyer.buyerId)]);
+  const manages = buyer.buyerId !== null && canManage(buyer.role);
   const due = payments.filter((p) => p.status === "due");
   const paid = payments.filter((p) => p.status === "paid");
   const open = canTakePayment();
@@ -40,13 +47,47 @@ export default async function PaymentPage({
         </p>
       )}
 
+      {buyer.buyerId !== null && (
+        <>
+          <h2 className="buyerH2 buyerH2First">Payment method</h2>
+          <table className="wbTable buyerList">
+            <tbody>
+              <tr>
+                <td>
+                  {method ? method.label : "None saved"}
+                  <div className="portalRowMeta">Charged for each delivery</div>
+                </td>
+                <td className="buyerRowAction">
+                  <div className="buyerRowActions">
+                  {manages && open && (
+                    <form action={addMethodAction}>
+                      <button type="submit" className="formLinkBtn">
+                        {method ? "Change" : "Add"}
+                      </button>
+                    </form>
+                  )}
+                  {manages && method && (
+                    <form action={removeMethodAction}>
+                      <button type="submit" className="formLinkBtn">
+                        Remove
+                      </button>
+                    </form>
+                  )}
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
+
       {payments.length === 0 ? (
         <p className="wbEmpty">Nothing to pay.</p>
       ) : (
         <>
           {due.length > 0 && (
             <>
-              <h2 className="buyerH2 buyerH2First">Due</h2>
+              <h2 className="buyerH2">Due</h2>
               <table className="wbTable buyerList">
                 <thead>
                   <tr>
@@ -66,17 +107,23 @@ export default async function PaymentPage({
                             <Link href={`/orders/${p.orderId}`}>Order #{p.orderId}</Link>
                           </div>
                         )}
+                        {p.chargeError && <div className="portalRowMeta">{p.chargeError}</div>}
                       </td>
                       <td>{day(p.createdAt.toISOString())}</td>
                       <td className="wbNum buyerHours">{money(p.amountCents, p.currency)}</td>
                       <td className="buyerRowAction">
-                        {open && (
-                          <form action={payAction}>
-                            <input type="hidden" name="id" value={p.id} />
-                            <button type="submit" className="formLinkBtn">
-                              Pay
-                            </button>
-                          </form>
+                        {/* A bank debit on its way has an invoice and nothing refused. */}
+                        {p.invoiceUrl && !p.chargeError ? (
+                          "Processing"
+                        ) : (
+                          open && (
+                            <form action={payAction}>
+                              <input type="hidden" name="id" value={p.id} />
+                              <button type="submit" className="formLinkBtn">
+                                Pay
+                              </button>
+                            </form>
+                          )
                         )}
                       </td>
                     </tr>
@@ -89,7 +136,7 @@ export default async function PaymentPage({
 
           {paid.length > 0 && (
             <>
-              <h2 className={`buyerH2${due.length === 0 ? " buyerH2First" : ""}`}>Paid</h2>
+              <h2 className="buyerH2">Paid</h2>
               <table className="wbTable buyerList">
                 <thead>
                   <tr>
