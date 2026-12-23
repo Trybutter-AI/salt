@@ -99,7 +99,8 @@ destination is set, payments due) so it can say what comes next.
 price (`lib/market-search.mjs`), read live from the book the Market page shows.
 The names it searches are the ones on the lines, so a country or scene an order
 types in is found with nothing to add. The seller app has the same search as
-`GET /api/v1/workspaces/{id}/market`.
+`GET /api/v1/workspaces/{id}/market`. Someone with no company account, let in
+for the sample room only, has neither this tool nor the Market page.
 
 The conversation is kept in the browser tab and sent whole with each
 question, as text; who is asking comes from the session. With no

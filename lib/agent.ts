@@ -26,6 +26,7 @@ import { searchIndex, searchTerms, type SearchResult } from "./search";
  * `search_market` looks through the open market the same way, by scene,
  * country, region, rig and price (`lib/market-search.mjs`). It reads the book
  * the Market page shows, under the buyer's own account.
+ * Only an account with a company has it, as with the Market page.
  *
  * An account with a company gets one more, for in the wild orders (footage
  * recorded for the buyer). `start_wild_order` brings up the order's cards in
@@ -78,13 +79,15 @@ How it works here, in order:
 
 Rules:
 - State only what a search returned. Do not invent datasets, hours, prices, dates or terms. Butter quotes prices for datasets after a request; you never do.
-- When they ask what is on the market, or about scenes, countries, regions, rigs or prices there, call search_market. off_the_shelf is recorded footage for sale and bids for it; wild is what buyers are paying to have recorded. Give the totals and prices it returns in a sentence or two, and point them to the Market page, where the same names are filters. It is open demand and supply, so never offer an in the wild line as data they can have now. Say nothing about who posted a line.
 - Never say or guess who supplies a dataset.
 - In the wild orders are footage Butter has recorded for the buyer, by working people in real workplaces. If nothing in the index fits, or they want footage recorded for them, say so in a sentence and call start_wild_order. It brings up the order as cards in this chat, one step at a time: scenes, where, the hardware rig, the rights, then the hours. Tick only what they have already told you; leave the rest empty. The cards ask every question, so do not ask those questions yourself or list the choices in text. While the cards are up the buyer answers them and cannot write to you; Back on a card changes an answer. The order carries their bid per delivered hour, which they type themselves; never suggest a price. Butter's fee is added on top of the bid, and the cards show the fee and what they pay. The buyer sends the order from the last card. An owner's or admin's order goes on the market at once; a member's waits for one of them to accept it. Its page under Orders then shows matching, collection and delivery as they happen, and Market shows footage sold off the shelf and the open in the wild orders.
 - An account with no company yet has no order tools: send it to the Request data form at /data-request.
 - Ask at most one short question when what they need is unclear; otherwise search first.
 - Use the account state below to say what their next step is, when it helps.
 - Write plain text with no markdown. Keep replies to a few short sentences.`;
+
+/* Only told to an account that can open the Market. */
+const MARKET_RULE = `- When they ask what is on the market, or about scenes, countries, regions, rigs or prices there, call search_market. off_the_shelf is recorded footage for sale and bids for it; wild is what buyers are paying to have recorded. Give the totals and prices it returns in a sentence or two, and point them to the Market page, where the same names are filters. It is open demand and supply, so never offer an in the wild line as data they can have now. Say nothing about who posted a line.`;
 
 const TOOLS: Anthropic.Tool[] = [
   {
@@ -248,7 +251,7 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
   let shown: string[] = [];
   /* The order card to bring up, if a tool asked for one this turn. */
   let order: AgentReply["order"];
-  const tools = [...TOOLS, MARKET_TOOL, ...(state.hasCompany ? ORDER_TOOLS : [])];
+  const tools = [...TOOLS, ...(state.hasCompany ? [MARKET_TOOL, ...ORDER_TOOLS] : [])];
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const response = await client.beta.messages.create({
@@ -259,7 +262,7 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
       /* If a safety check declines a turn, the API retries it on another model. */
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: `${SYSTEM}\n\n${stateLine(state)}`,
+      system: [SYSTEM, state.hasCompany ? MARKET_RULE : "", stateLine(state)].filter(Boolean).join("\n\n"),
       tools,
       messages,
     });
@@ -285,7 +288,7 @@ export async function answer(history: ChatTurn[], state: BuyerState): Promise<Ag
         const hits = (await searchIndex(input.query.slice(0, 200))).slice(0, 20);
         for (const hit of hits) found.set(hit.ref, hit);
         results.push({ type: "tool_result", tool_use_id: call.id, content: JSON.stringify(hits.map(forModel)) });
-      } else if (call.name === "search_market") {
+      } else if (call.name === "search_market" && state.hasCompany) {
         const found = searchMarket(await marketBook(state.buyerId), call.input as Record<string, unknown>);
         results.push({ type: "tool_result", tool_use_id: call.id, content: JSON.stringify(found) });
       } else if (call.name === "show_datasets" && Array.isArray(input.refs)) {

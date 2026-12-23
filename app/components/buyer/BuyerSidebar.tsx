@@ -4,14 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /** The buyer app's sections, down the left of each of its pages. */
-/** `due` is null while the Payment page is hidden. */
-export default function BuyerSidebar({ saved, quoted, due }: { saved: number; quoted: number; due: number | null }) {
+/** `due` is null while the Payment page is hidden. `market` is false with no company account. */
+export default function BuyerSidebar({ saved, quoted, due, market }: { saved: number; quoted: number; due: number | null; market: boolean }) {
   const pathname = usePathname();
   const items = [
     { href: "/start", label: "Get started", count: 0 },
     { href: "/samples", label: "Sample room", count: saved },
     { href: "/orders", label: "Orders", count: quoted },
-    { href: "/market", label: "Market", count: 0 },
+    ...(market ? [{ href: "/market", label: "Market", count: 0 }] : []),
     { href: "/delivery", label: "Delivery", count: 0 },
     ...(due === null ? [] : [{ href: "/payment", label: "Payment", count: due }]),
     { href: "/settings", label: "Settings", count: 0 },
